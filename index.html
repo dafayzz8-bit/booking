@@ -71,7 +71,8 @@
     busy_new: "目前新學員的申請比較多，請直接在 LINE 跟廢廢約時間。",
     bad_date: "這個日期不能預約，請重新選一次。",
     busy: "現在預約的人比較多，請再按一次。",
-    not_active: "這筆預約已經取消或處理過了。"
+    not_active: "這筆預約已經取消或處理過了。",
+    too_often: "今天送出和取消的次數太多了，請明天再試，或直接在 LINE 跟廢廢說。"
   };
   const $hello = document.getElementById("hello"), $body = document.getElementById("body");
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
