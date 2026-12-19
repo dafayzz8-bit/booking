@@ -66,7 +66,12 @@
     need_address: "到府請在備註填上地址。",
     too_late: "離上課不到 24 小時，請直接在 LINE 跟廢廢說。",
     not_bound: "廢廢還沒確認你的帳號，請稍後再試。",
-    auth: "LINE 身分驗證沒有通過，請關掉再打開一次。"
+    auth: "LINE 身分驗證沒有通過，請關掉再打開一次。",
+    too_many_new: "第一次預約最多先送 2 筆，廢廢確認後就可以約更多。",
+    busy_new: "目前新學員的申請比較多，請直接在 LINE 跟廢廢約時間。",
+    bad_date: "這個日期不能預約，請重新選一次。",
+    busy: "現在預約的人比較多，請再按一次。",
+    not_active: "這筆預約已經取消或處理過了。"
   };
   const $hello = document.getElementById("hello"), $body = document.getElementById("body");
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
@@ -121,7 +126,7 @@
   const idName = v => v === "有意思" ? "有意思跑步訓練班學員" : "一般學員";
   const myId = () => (st.me && (st.me.yy || st.me.claim)) || "";
   function idHtml(ask){
-    if (!ask) return '<p class="sub">身分：' + idName(myId()) + '。要更改請在 LINE 跟廢廢說。</p>';
+    if (!ask) return '<p class="sub">身分：' + idName(myId()) + '。要更改請在 LINE 跟廢廢說。' + (st.me.code ? '<br>你的確認碼：<b>' + esc(st.me.code) + '</b>（廢廢可能會在 LINE 跟你核對）' : '') + '</p>';
     const btn = v => '<button type="button" data-yy="' + v + '" aria-pressed="false">' + (v === "有意思" ? "我是有意思學員" : "不是") + '</button>';
     return '<h2>你是有意思跑步訓練班的學員嗎？</h2><p class="sub">會依身分顯示對應的價格。</p><div class="seg" id="idSeg" style="margin-top:10px">' + btn("有意思") + btn("一般") + '</div>';
   }
@@ -167,7 +172,7 @@
       '<label class="f">日期</label><div class="days" id="fDays"><p class="sub">讀取空檔中…</p></div>' +
       '<label class="f">時間</label><div class="times" id="fTimes"><p class="sub">先選日期。</p></div>' +
       '<label class="f" for="fNote" id="fNoteLabel">備註（選填）</label><textarea id="fNote" maxlength="200" placeholder="想處理的部位、狀況，或想跟廢廢說的話"></textarea>' +
-      '<label class="chk" id="fChatWrap" hidden><input type="checkbox" id="fChat" checked> 同時用我的 LINE 傳一則訊息給廢廢</label>' +
+      '<label class="chk" id="fChatWrap" hidden><input type="checkbox" id="fChat"> 同時用我的 LINE 傳一則訊息到「目前這個聊天室」（從官方 LINE 打開時，廢廢就會收到）</label>' +
       '<button class="btn" type="button" id="fSend" disabled>送出預約申請</button>' +
       '<p class="sub" id="fMsg">送出後要等廢廢確認才算成立，確認後會顯示在上面的「我的預約」。</p>';
   }
@@ -249,7 +254,7 @@
       const d = await api("book", { type: st.type, loc: st.loc, hours: st.hours, date: st.date, time: st.time, note });
       if (!d.ok) { $("fMsg").innerHTML = '<span class="err">' + esc(errText(d)) + '</span>'; reload = d.error === "taken"; return; }
       st.me.bookings = d.bookings || []; renderMine();
-      await chat("【預約申請】" + dLabel(st.date) + " " + st.time + "–" + endOf(st.time, st.hours) + "　" + typeName(st.type) + "・" + st.loc + "\n（已在小網頁送出，等廢廢確認）");
+      await chat("【預約申請】" + dLabel(st.date) + " " + st.time + "–" + endOf(st.time, st.hours) + "　" + typeName(st.type) + "・" + st.loc + "\n（已在小網頁送出，等廢廢確認）" + (st.me.code ? "\n確認碼 " + st.me.code : ""));
       $("fNote").value = "";
       $("fMsg").innerHTML = '<span class="ok">已送出！等廢廢確認後就成立了。要約下一堂可以繼續選。</span>';
       reload = true;
