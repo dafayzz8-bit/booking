@@ -5,31 +5,77 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>一對一預約</title>
 <style>
-  body { font-family: -apple-system, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; margin: 0; padding: 32px 20px; color: #1f2328; background: #fafaf7; }
-  h1 { font-size: 22px; margin: 0 0 12px; }
-  p { font-size: 16px; line-height: 1.6; margin: 0 0 10px; }
-  .hint { color: #6b6f76; font-size: 14px; }
+  :root { --ink:#1f2328; --sub:#6b6f76; --line:#e6e4dc; --accent:#2f6f4f; --bg:#fafaf7; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; margin: 0; padding: 28px 20px 40px; color: var(--ink); background: var(--bg); }
+  h1 { font-size: 15px; font-weight: 600; color: var(--sub); margin: 0 0 6px; letter-spacing: .04em; }
+  .hello { font-size: 22px; font-weight: 700; margin: 0 0 24px; }
+  .msg { font-size: 16px; line-height: 1.7; margin: 0 0 10px; }
+  .sub { color: var(--sub); font-size: 14px; line-height: 1.6; }
   .err { color: #b42318; }
+  .plan { padding: 18px 0; border-top: 1px solid var(--line); }
+  .plan:last-of-type { border-bottom: 1px solid var(--line); }
+  .plan .label { font-size: 15px; margin-bottom: 6px; }
+  .plan .left { font-size: 40px; font-weight: 700; color: var(--accent); line-height: 1.1; }
+  .plan .left small { font-size: 16px; font-weight: 500; color: var(--sub); margin-left: 4px; }
+  .plan .exp { font-size: 14px; color: var(--sub); margin-top: 4px; }
+  .plan.done .left { color: var(--sub); }
+  .foot { margin-top: 20px; }
 </style>
 </head>
 <body>
   <h1>一對一預約</h1>
-  <p id="msg">正在連線 LINE…</p>
-  <p class="hint">這是測試頁：只確認小網頁能在 LINE 裡打開、認得你是誰。預約功能還在建置中。</p>
+  <p class="hello" id="hello">正在連線 LINE…</p>
+  <div id="body"></div>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js" charset="utf-8"></script>
 <script>
   const LIFF_ID = "2013282114-P5mstRl0";
-  const msg = document.getElementById("msg");
+  const API_URL = "https://script.google.com/macros/s/AKfycbwfS4IYQhiYZJFcBvGQZz0ZS-mcPNXq-BF3nqOHn9cxKnt9-oTzNCfJHNtjFdWdHytaPA/exec";
+  const $hello = document.getElementById("hello"), $body = document.getElementById("body");
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+  const show = html => { $body.innerHTML = html; };
+  function fail(text){ $hello.textContent = "暫時連不上"; show('<p class="msg err">' + esc(text) + '</p><p class="sub">請稍後再打開一次；一直不行的話，直接在 LINE 跟老師說。</p>'); }
+
+  async function api(action){
+    const idToken = liff.getIDToken();
+    if (!idToken) throw new Error("沒有拿到 LINE 登入資訊");
+    const res = await fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action, idToken }) });
+    if (!res.ok) throw new Error("伺服器回應 " + res.status);
+    return res.json();
+  }
+
+  function render(d){
+    const name = d.name || "你";
+    $hello.textContent = "你好，" + name;
+    if (d.status === "pending") {
+      show('<p class="msg">已經收到你的申請了，老師確認是你本人之後，這裡就會顯示你的剩餘堂數。</p><p class="sub">通常一天內會確認完成。之後再打開這個頁面就好，不用重新申請。</p>');
+      return;
+    }
+    if (d.status === "rejected") {
+      show('<p class="msg">這個 LINE 帳號目前沒有對應的一對一方案。</p><p class="sub">如果有誤，請直接在 LINE 跟老師說。</p>');
+      return;
+    }
+    const plans = d.plans || [];
+    if (!plans.length) {
+      show('<p class="msg">你目前沒有購買中的堂數方案。</p><p class="sub">單次預約或想購買方案，直接在 LINE 跟老師說。</p>');
+      return;
+    }
+    show(plans.map(p => {
+      const done = p.left <= 0;
+      return '<div class="plan' + (done ? " done" : "") + '"><div class="label">' + esc(p.label) + '</div>' +
+        '<div class="left">' + (done ? "已用完" : esc(p.left) + '<small>堂 / 共 ' + esc(p.count) + ' 堂</small>') + '</div>' +
+        (p.expires ? '<div class="exp">使用期限到 ' + esc(p.expires) + '</div>' : '') + '</div>';
+    }).join("") + '<p class="sub foot">堂數以老師的紀錄為準' + (d.updated ? '，更新於 ' + esc(d.updated) : '') + '。預約功能即將開放。</p>');
+  }
+
   liff.init({ liffId: LIFF_ID })
     .then(async () => {
       if (!liff.isLoggedIn()) { liff.login(); return; }
-      const p = await liff.getProfile();
-      msg.textContent = "你好，" + p.displayName + "！小網頁已經認得你的 LINE 帳號了。";
+      const d = await api("me");
+      if (!d || !d.ok) throw new Error(d && d.error === "auth" ? "LINE 身分驗證沒有通過" : "伺服器發生錯誤");
+      render(d);
     })
-    .catch(err => {
-      msg.className = "err";
-      msg.textContent = "連不上 LINE：" + (err && err.message ? err.message : err);
-    });
+    .catch(err => fail(err && err.message ? err.message : String(err)));
 </script>
 </body>
 </html>
