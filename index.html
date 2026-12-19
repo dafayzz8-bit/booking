@@ -5,22 +5,47 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>一對一預約</title>
 <style>
-  :root { --ink:#1f2328; --sub:#6b6f76; --line:#e6e4dc; --accent:#2f6f4f; --bg:#fafaf7; }
+  :root { --ink:#1f2328; --sub:#6b6f76; --line:#e6e4dc; --accent:#2f6f4f; --accent-soft:#e7f0ea; --bg:#fafaf7; --warn:#9a5b00; --err:#b42318; }
   * { box-sizing: border-box; }
-  body { font-family: -apple-system, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; margin: 0; padding: 28px 20px 40px; color: var(--ink); background: var(--bg); }
+  body { font-family: -apple-system, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; margin: 0; padding: 28px 20px 56px; color: var(--ink); background: var(--bg); -webkit-text-size-adjust: 100%; }
   h1 { font-size: 15px; font-weight: 600; color: var(--sub); margin: 0 0 6px; letter-spacing: .04em; }
-  .hello { font-size: 22px; font-weight: 700; margin: 0 0 24px; }
+  h2 { font-size: 13px; font-weight: 600; color: var(--sub); letter-spacing: .06em; margin: 36px 0 4px; }
+  .hello { font-size: 22px; font-weight: 700; margin: 0 0 8px; }
   .msg { font-size: 16px; line-height: 1.7; margin: 0 0 10px; }
-  .sub { color: var(--sub); font-size: 14px; line-height: 1.6; }
-  .err { color: #b42318; }
-  .plan { padding: 18px 0; border-top: 1px solid var(--line); }
-  .plan:last-of-type { border-bottom: 1px solid var(--line); }
-  .plan .label { font-size: 15px; margin-bottom: 6px; }
-  .plan .left { font-size: 40px; font-weight: 700; color: var(--accent); line-height: 1.1; }
-  .plan .left small { font-size: 16px; font-weight: 500; color: var(--sub); margin-left: 4px; }
-  .plan .exp { font-size: 14px; color: var(--sub); margin-top: 4px; }
-  .plan.done .left { color: var(--sub); }
-  .foot { margin-top: 20px; }
+  .sub { color: var(--sub); font-size: 14px; line-height: 1.6; margin: 6px 0 0; }
+  .err { color: var(--err); }
+  .ok { color: var(--accent); }
+  .plan { padding: 16px 0; border-bottom: 1px solid var(--line); }
+  .plan .label { font-size: 15px; margin-bottom: 4px; }
+  .plan .left { font-size: 36px; font-weight: 700; color: var(--accent); line-height: 1.1; }
+  .plan .left small { font-size: 15px; font-weight: 500; color: var(--sub); margin-left: 4px; }
+  .plan .exp { font-size: 14px; color: var(--sub); margin-top: 2px; }
+  .bk { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .bk .when { font-size: 16px; font-weight: 600; }
+  .bk .what { font-size: 14px; color: var(--sub); margin-top: 2px; }
+  .bk .st { display: block; font-size: 13px; margin-top: 4px; }
+  .bk .grow { flex: 1; min-width: 0; }
+  .st-wait { color: var(--warn); } .st-ok { color: var(--accent); } .st-no { color: var(--err); }
+  label.f { display: block; font-size: 14px; color: var(--sub); margin: 18px 0 6px; }
+  select, textarea { width: 100%; font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); }
+  textarea { resize: vertical; min-height: 64px; }
+  .seg { display: flex; gap: 8px; }
+  .seg button, .chip { font: inherit; font-size: 15px; padding: 9px 14px; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; }
+  .seg button[aria-pressed="true"], .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .days { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+  .days .chip { flex: none; text-align: center; line-height: 1.3; border-radius: 12px; padding: 8px 12px; }
+  .days .chip small { display: block; font-size: 12px; opacity: .8; }
+  .times { display: flex; flex-wrap: wrap; gap: 8px; }
+  .btn { display: block; width: 100%; margin-top: 22px; font: inherit; font-size: 16px; font-weight: 600; padding: 14px; border: 0; border-radius: 12px; background: var(--accent); color: #fff; cursor: pointer; }
+  .btn:disabled { opacity: .45; }
+  .link { font: inherit; font-size: 14px; background: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; color: var(--err); cursor: pointer; flex: none; }
+  details { margin-top: 8px; }
+  summary { font-size: 15px; cursor: pointer; padding: 8px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 6px 0 14px; }
+  th, td { text-align: left; padding: 7px 4px; border-bottom: 1px solid var(--line); }
+  th { color: var(--sub); font-weight: 500; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .pricehead { font-size: 15px; font-weight: 600; margin-top: 14px; }
 </style>
 </head>
 <body>
@@ -31,48 +56,195 @@
 <script>
   const LIFF_ID = "2013282114-P5mstRl0";
   const API_URL = "https://script.google.com/macros/s/AKfycbwfS4IYQhiYZJFcBvGQZz0ZS-mcPNXq-BF3nqOHn9cxKnt9-oTzNCfJHNtjFdWdHytaPA/exec";
+  const LOCS = { "恢復": ["忠孝敦化", "南京復興", "台北車站", "忠孝復興", "到府"], "訓練": ["GD健身房"] };
+  const WEEK = "日一二三四五六";
+  const ERR = {
+    taken: "這個時段剛好被約走了，請換一個時間。",
+    too_many: "你已經有 6 筆等廢廢確認的預約，確認後再約新的。",
+    need_address: "到府請在備註填上地址。",
+    too_late: "離上課不到 24 小時，請直接在 LINE 跟廢廢說。",
+    not_bound: "廢廢還沒確認你的帳號，請稍後再試。",
+    auth: "LINE 身分驗證沒有通過，請關掉再打開一次。"
+  };
   const $hello = document.getElementById("hello"), $body = document.getElementById("body");
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
-  const show = html => { $body.innerHTML = html; };
-  function fail(text){ $hello.textContent = "暫時連不上"; show('<p class="msg err">' + esc(text) + '</p><p class="sub">請稍後再打開一次；一直不行的話，直接在 LINE 跟老師說。</p>'); }
+  const $ = id => document.getElementById(id);
+  const st = { type: "恢復", loc: "", hours: 1, days: [], date: "", time: "", busy: false, me: null };
 
-  async function api(action){
+  function fail(text){ $hello.textContent = "暫時連不上"; $body.innerHTML = '<p class="msg err">' + esc(text) + '</p><p class="sub">請稍後再打開一次；一直不行的話，直接在 LINE 跟廢廢說。</p>'; }
+
+  async function api(action, extra){
     const idToken = liff.getIDToken();
     if (!idToken) throw new Error("沒有拿到 LINE 登入資訊");
-    const res = await fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action, idToken }) });
+    const res = await fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(Object.assign({ action, idToken }, extra || {})) });
     if (!res.ok) throw new Error("伺服器回應 " + res.status);
     return res.json();
   }
+  const errText = d => ERR[d && d.error] || "發生錯誤，請稍後再試。";
 
+  function dLabel(date){ const [y,m,d] = date.split("-").map(Number); const w = new Date(y, m-1, d).getDay(); return m + "/" + d + "（" + WEEK[w] + "）"; }
+  function endOf(time, hours){ const [h,m] = time.split(":").map(Number); const t = h*60 + m + Math.round(hours*60); return String(Math.floor(t/60)).padStart(2,"0") + ":" + String(t%60).padStart(2,"0"); }
+  const typeName = t => t === "訓練" ? "肌力訓練" : "運動恢復";
+
+  /* ---------- 畫面 ---------- */
   function render(d){
-    const name = d.name || "你";
-    $hello.textContent = "你好，" + name;
+    st.me = d;
+    $hello.textContent = "你好，" + (d.name || "你");
     if (d.status === "pending") {
-      show('<p class="msg">已經收到你的申請了，老師確認是你本人之後，這裡就會顯示你的剩餘堂數。</p><p class="sub">通常一天內會確認完成。之後再打開這個頁面就好，不用重新申請。</p>');
+      $body.innerHTML = '<p class="msg">已經收到你的申請了，廢廢確認是你本人之後，就可以在這裡看堂數、預約時段。</p><p class="sub">通常一天內會確認完成。之後再打開這個頁面就好，不用重新申請。</p>' + priceHtml();
       return;
     }
     if (d.status === "rejected") {
-      show('<p class="msg">這個 LINE 帳號目前沒有對應的一對一方案。</p><p class="sub">如果有誤，請直接在 LINE 跟老師說。</p>');
+      $body.innerHTML = '<p class="msg">這個 LINE 帳號目前沒有對應的一對一學員資料。</p><p class="sub">如果有誤，請直接在 LINE 跟廢廢說。</p>' + priceHtml();
       return;
     }
-    const plans = d.plans || [];
-    if (!plans.length) {
-      show('<p class="msg">你目前沒有購買中的堂數方案。</p><p class="sub">單次預約或想購買方案，直接在 LINE 跟老師說。</p>');
-      return;
+    $body.innerHTML =
+      '<h2>剩餘堂數</h2><div id="plans"></div>' +
+      '<h2>我的預約</h2><div id="mine"></div>' +
+      '<h2>預約時段</h2>' + formHtml() +
+      priceHtml();
+    renderPlans(); renderMine(); bindForm(); loadSlots();
+  }
+
+  function renderPlans(){
+    const d = st.me, plans = d.plans || [];
+    $("plans").innerHTML = plans.length ? plans.map(p =>
+      '<div class="plan"><div class="label">' + esc(p.label) + '</div>' +
+      '<div class="left">' + esc(p.left) + '<small>堂 / 共 ' + esc(p.count) + ' 堂</small></div>' +
+      (p.expires ? '<div class="exp">使用期限到 ' + esc(p.expires) + '</div>' : '') + '</div>').join("") +
+      '<p class="sub">堂數以廢廢的紀錄為準' + (d.updated ? '，更新於 ' + esc(d.updated) : '') + '。</p>'
+      : '<p class="sub">目前沒有購買中的堂數方案，預約會以單堂計費。想購買方案，看下面的價目，在 LINE 跟廢廢說。</p>';
+  }
+
+  function renderMine(){
+    const list = st.me.bookings || [];
+    const label = s => s === "待確認" ? '<span class="st st-wait">等廢廢確認</span>' : s === "已成立" ? '<span class="st st-ok">已確認</span>' : s === "已婉拒" ? '<span class="st st-no">這個時段沒辦法排，請在 LINE 跟廢廢聯絡</span>' : '<span class="st">' + esc(s) + '</span>';
+    $("mine").innerHTML = list.length ? list.map(b =>
+      '<div class="bk"><div class="grow"><div class="when">' + esc(dLabel(b.date)) + ' ' + esc(b.time) + '–' + esc(endOf(b.time, b.hours)) + '</div>' +
+      '<div class="what">' + esc(typeName(b.type)) + '・' + esc(b.loc) + '</div>' + label(b.status) + '</div>' +
+      (b.canCancel ? '<button class="link" type="button" data-cancel="' + esc(b.id) + '">取消</button>' : '') + '</div>').join("") +
+      '<p class="sub">上課前 24 小時以前可以在這裡自己取消。24 小時內要取消或改期，請在 LINE 跟廢廢說（會收 300 元場地費）。</p>'
+      : '<p class="sub">還沒有預約。</p>';
+  }
+
+  function formHtml(){
+    return '<div class="seg" id="fType"><button type="button" data-type="恢復" aria-pressed="true">運動恢復</button><button type="button" data-type="訓練" aria-pressed="false">肌力訓練</button></div>' +
+      '<label class="f" for="fLoc">地點</label><select id="fLoc"></select>' +
+      '<div id="fHoursWrap"><label class="f">時數</label><div class="seg" id="fHours"><button type="button" data-h="1" aria-pressed="true">1 小時</button><button type="button" data-h="1.5" aria-pressed="false">1.5 小時</button></div></div>' +
+      '<label class="f">日期</label><div class="days" id="fDays"><p class="sub">讀取空檔中…</p></div>' +
+      '<label class="f">時間</label><div class="times" id="fTimes"><p class="sub">先選日期。</p></div>' +
+      '<label class="f" for="fNote" id="fNoteLabel">備註（選填）</label><textarea id="fNote" maxlength="200" placeholder="想處理的部位、狀況，或想跟廢廢說的話"></textarea>' +
+      '<button class="btn" type="button" id="fSend" disabled>送出預約申請</button>' +
+      '<p class="sub" id="fMsg">送出後要等廢廢確認才算成立，確認後會顯示在上面的「我的預約」。</p>';
+  }
+
+  function syncForm(){
+    const locs = LOCS[st.type];
+    if (locs.indexOf(st.loc) < 0) st.loc = locs[0];
+    $("fLoc").innerHTML = locs.map(l => '<option' + (l === st.loc ? ' selected' : '') + '>' + esc(l) + '</option>').join("");
+    if (st.type === "訓練") st.hours = 1;
+    if (st.loc === "到府") st.hours = 1.5;
+    $("fHoursWrap").hidden = st.type === "訓練" || st.loc === "到府";
+    document.querySelectorAll("#fType button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.type === st.type)));
+    document.querySelectorAll("#fHours button").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.h) === st.hours)));
+    $("fNoteLabel").textContent = st.loc === "到府" ? "到府地址（必填）" : "備註（選填）";
+    $("fNote").placeholder = st.loc === "到府" ? "請填完整地址，以及想處理的部位或狀況" : "想處理的部位、狀況，或想跟廢廢說的話";
+  }
+
+  function bindForm(){
+    syncForm();
+    $("fType").addEventListener("click", e => { const b = e.target.closest("[data-type]"); if (!b || b.dataset.type === st.type) return; st.type = b.dataset.type; syncForm(); loadSlots(); });
+    $("fLoc").addEventListener("change", () => { st.loc = $("fLoc").value; syncForm(); loadSlots(); });
+    $("fHours").addEventListener("click", e => { const b = e.target.closest("[data-h]"); if (!b || Number(b.dataset.h) === st.hours) return; st.hours = Number(b.dataset.h); syncForm(); loadSlots(); });
+    $("fDays").addEventListener("click", e => { const b = e.target.closest("[data-date]"); if (!b) return; st.date = b.dataset.date; st.time = ""; renderDays(); renderTimes(); });
+    $("fTimes").addEventListener("click", e => { const b = e.target.closest("[data-time]"); if (!b) return; st.time = b.dataset.time; renderTimes(); });
+    $("fSend").addEventListener("click", send);
+    $("mine").addEventListener("click", cancel);
+  }
+
+  let slotSeq = 0;
+  async function loadSlots(){
+    const seq = ++slotSeq;
+    st.days = []; st.date = ""; st.time = "";
+    $("fDays").innerHTML = '<p class="sub">讀取空檔中…</p>'; $("fTimes").innerHTML = ""; updateSend();
+    try {
+      const d = await api("slots", { type: st.type, loc: st.loc, hours: st.hours });
+      if (seq !== slotSeq) return;
+      if (!d.ok) { $("fDays").innerHTML = '<p class="sub err">' + esc(errText(d)) + '</p>'; return; }
+      st.days = d.days || [];
+      renderDays(); renderTimes();
+    } catch (err) {
+      if (seq === slotSeq) $("fDays").innerHTML = '<p class="sub err">讀不到空檔，請稍後再試。</p>';
     }
-    show(plans.map(p => {
-      const done = p.left <= 0;
-      return '<div class="plan' + (done ? " done" : "") + '"><div class="label">' + esc(p.label) + '</div>' +
-        '<div class="left">' + (done ? "已用完" : esc(p.left) + '<small>堂 / 共 ' + esc(p.count) + ' 堂</small>') + '</div>' +
-        (p.expires ? '<div class="exp">使用期限到 ' + esc(p.expires) + '</div>' : '') + '</div>';
-    }).join("") + '<p class="sub foot">堂數以老師的紀錄為準' + (d.updated ? '，更新於 ' + esc(d.updated) : '') + '。預約功能即將開放。</p>');
+  }
+
+  function renderDays(){
+    if (!st.days.length) { $("fDays").innerHTML = '<p class="sub">接下來 3 週這個地點沒有空檔，換個地點看看，或在 LINE 跟廢廢說。</p>'; return; }
+    $("fDays").innerHTML = st.days.map(x => { const [, m, d] = x.date.split("-").map(Number); const w = WEEK[new Date(x.date + "T00:00:00").getDay()];
+      return '<button type="button" class="chip" data-date="' + x.date + '" aria-pressed="' + (x.date === st.date) + '">' + m + '/' + d + '<small>週' + w + '</small></button>'; }).join("");
+  }
+
+  function renderTimes(){
+    const day = st.days.find(x => x.date === st.date);
+    $("fTimes").innerHTML = !st.days.length ? "" : !day ? '<p class="sub">先選日期。</p>' :
+      day.times.map(t => '<button type="button" class="chip" data-time="' + t + '" aria-pressed="' + (t === st.time) + '">' + t + '</button>').join("");
+    updateSend();
+  }
+
+  function updateSend(){
+    const b = $("fSend"); if (!b) return;
+    b.disabled = st.busy || !st.date || !st.time;
+    b.textContent = st.date && st.time ? "送出申請：" + dLabel(st.date) + " " + st.time + "–" + endOf(st.time, st.hours) : "送出預約申請";
+  }
+
+  async function send(){
+    if (st.busy || !st.date || !st.time) return;
+    const note = $("fNote").value.trim();
+    if (st.loc === "到府" && !note) { $("fMsg").innerHTML = '<span class="err">' + ERR.need_address + '</span>'; $("fNote").focus(); return; }
+    st.busy = true; updateSend(); $("fMsg").textContent = "送出中…";
+    let reload = false;
+    try {
+      const d = await api("book", { type: st.type, loc: st.loc, hours: st.hours, date: st.date, time: st.time, note });
+      if (!d.ok) { $("fMsg").innerHTML = '<span class="err">' + esc(errText(d)) + '</span>'; reload = d.error === "taken"; return; }
+      st.me.bookings = d.bookings || []; renderMine();
+      $("fNote").value = "";
+      $("fMsg").innerHTML = '<span class="ok">已送出！等廢廢確認後就成立了。要約下一堂可以繼續選。</span>';
+      reload = true;
+    } catch (err) {
+      $("fMsg").innerHTML = '<span class="err">沒有送出成功，請再按一次。</span>';
+    } finally {
+      st.busy = false; updateSend();
+      if (reload) loadSlots();
+    }
+  }
+
+  async function cancel(e){
+    const b = e.target.closest("[data-cancel]"); if (!b) return;
+    const bk = (st.me.bookings || []).find(x => x.id === b.dataset.cancel); if (!bk) return;
+    if (!confirm("確定取消 " + dLabel(bk.date) + " " + bk.time + " 的預約嗎？")) return;
+    b.disabled = true; b.textContent = "取消中…";
+    try {
+      const d = await api("cancel", { id: bk.id });
+      if (!d.ok) { alert(errText(d)); b.disabled = false; b.textContent = "取消"; return; }
+      st.me.bookings = d.bookings || []; renderMine(); loadSlots();
+    } catch (err) { alert("沒有取消成功，請再試一次。"); b.disabled = false; b.textContent = "取消"; }
+  }
+
+  function priceHtml(){
+    const row = (a, b, c) => '<tr><td>' + a + '</td><td class="n">' + b + '</td><td class="n">' + c + '</td></tr>';
+    const head = '<tr><th></th><th class="n">1 小時</th><th class="n">1.5 小時</th></tr>';
+    return '<h2>價目</h2><details><summary>看方案與價格（每堂）</summary>' +
+      '<div class="pricehead">運動恢復・有意思學員</div><table>' + head + row("單堂", "1,400", "1,700") + row("5 堂（2 個月內用完）", "1,300", "1,600") + row("10 堂（4 個月內用完）", "1,200", "1,500") + '</table>' +
+      '<div class="pricehead">運動恢復・一般</div><table>' + head + row("單堂", "1,800", "2,300") + row("5 堂（6 週內用完）", "1,700", "2,200") + row("10 堂（13 週內用完）", "1,500", "2,000") + '</table>' +
+      '<div class="pricehead">肌力訓練（1 小時）</div><table><tr><th></th><th class="n">每堂</th></tr><tr><td>單堂</td><td class="n">1,800</td></tr><tr><td>10 堂</td><td class="n">1,700</td></tr><tr><td>20 堂</td><td class="n">1,500</td></tr></table>' +
+      '<p class="sub">到府是 1.5 小時。想購買方案，直接在 LINE 跟廢廢說。</p></details>';
   }
 
   liff.init({ liffId: LIFF_ID })
     .then(async () => {
       if (!liff.isLoggedIn()) { liff.login(); return; }
       const d = await api("me");
-      if (!d || !d.ok) throw new Error(d && d.error === "auth" ? "LINE 身分驗證沒有通過" : "伺服器發生錯誤");
+      if (!d || !d.ok) throw new Error(errText(d));
       render(d);
     })
     .catch(err => fail(err && err.message ? err.message : String(err)));
