@@ -73,12 +73,19 @@
 
   function fail(text){ $hello.textContent = "暫時連不上"; $body.innerHTML = '<p class="msg err">' + esc(text) + '</p><p class="sub">請稍後再打開一次；一直不行的話，直接在 LINE 跟廢廢說。</p>'; }
 
-  async function api(action, extra){
+  async function api(action, extra, tries){
+    tries = tries == null ? 2 : tries;
     const idToken = liff.getIDToken();
     if (!idToken) throw new Error("沒有拿到 LINE 登入資訊");
-    const res = await fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(Object.assign({ action, idToken }, extra || {})) });
-    if (!res.ok) throw new Error("伺服器回應 " + res.status);
-    return res.json();
+    try {
+      const res = await fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(Object.assign({ action, idToken }, extra || {})) });
+      if (!res.ok) throw new Error("伺服器回應 " + res.status);
+      const text = await res.text();
+      try { return JSON.parse(text); } catch (e) { throw new Error("回應格式不對：" + text.slice(0, 60)); }
+    } catch (err) {
+      if (tries > 1) { await new Promise(r => setTimeout(r, 1200)); return api(action, extra, tries - 1); }
+      throw err;
+    }
   }
   const errText = d => ERR[d && d.error] || "發生錯誤，請稍後再試。";
 
@@ -159,6 +166,7 @@
     $("fDays").addEventListener("click", e => { const b = e.target.closest("[data-date]"); if (!b) return; st.date = b.dataset.date; st.time = ""; renderDays(); renderTimes(); });
     $("fTimes").addEventListener("click", e => { const b = e.target.closest("[data-time]"); if (!b) return; st.time = b.dataset.time; renderTimes(); });
     $("fSend").addEventListener("click", send);
+    $("fDays").addEventListener("click", e => { if (e.target.id === "fRetry") loadSlots(); });
     $("mine").addEventListener("click", cancel);
   }
 
@@ -174,7 +182,7 @@
       st.days = d.days || [];
       renderDays(); renderTimes();
     } catch (err) {
-      if (seq === slotSeq) $("fDays").innerHTML = '<p class="sub err">讀不到空檔，請稍後再試。</p>';
+      if (seq === slotSeq) $("fDays").innerHTML = '<p class="sub err">讀不到空檔（' + esc(err && err.message || err) + '）</p><button type="button" class="chip" id="fRetry">再試一次</button>';
     }
   }
 
