@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一對一預約</title>
+<style>
+  body { font-family: -apple-system, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; margin: 0; padding: 32px 20px; color: #1f2328; background: #fafaf7; }
+  h1 { font-size: 22px; margin: 0 0 12px; }
+  p { font-size: 16px; line-height: 1.6; margin: 0 0 10px; }
+  .hint { color: #6b6f76; font-size: 14px; }
+  .err { color: #b42318; }
+</style>
+</head>
+<body>
+  <h1>一對一預約</h1>
+  <p id="msg">正在連線 LINE…</p>
+  <p class="hint">這是測試頁：只確認小網頁能在 LINE 裡打開、認得你是誰。預約功能還在建置中。</p>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js" charset="utf-8"></script>
+<script>
+  const LIFF_ID = "2013282114-P5mstRl0";
+  const msg = document.getElementById("msg");
+  liff.init({ liffId: LIFF_ID })
+    .then(async () => {
+      if (!liff.isLoggedIn()) { liff.login(); return; }
+      const p = await liff.getProfile();
+      msg.textContent = "你好，" + p.displayName + "！小網頁已經認得你的 LINE 帳號了。";
+    })
+    .catch(err => {
+      msg.className = "err";
+      msg.textContent = "連不上 LINE：" + (err && err.message ? err.message : err);
+    });
+</script>
+</body>
+</html>
