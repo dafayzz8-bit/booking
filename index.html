@@ -106,6 +106,7 @@
   /* ---------- 畫面 ---------- */
   function render(d){
     st.me = d;
+    if (d.all) { st.all = d.all; st.allAt = Date.now(); }   // 空檔跟著一起回來，選地點不用再等
     $hello.textContent = "你好，" + (d.name || "你");
     const mineHtml = (d.bookings || []).length ? '<h2>我的預約</h2><div id="mine"></div>' : '';
     if (d.status === "new" || d.status === "pending") {   // 第一次打開（或綁定被解除）：先選身分，選完就能預約
@@ -221,11 +222,14 @@
   async function loadSlots(){
     const seq = ++slotSeq;
     st.days = []; st.date = ""; st.time = "";
+    const key = st.type + "|" + st.loc + "|" + st.hours;
+    if (st.all && st.all[key] && Date.now() - st.allAt < 60000) { st.days = st.all[key]; renderDays(); renderTimes(); updateSend(); return; }   // 1 分鐘內讀過：直接顯示
     $("fDays").innerHTML = '<p class="sub">讀取空檔中…</p>'; $("fTimes").innerHTML = ""; updateSend();
     try {
       const d = await api("slots", { type: st.type, loc: st.loc, hours: st.hours });
       if (seq !== slotSeq) return;
       if (!d.ok) { $("fDays").innerHTML = '<p class="sub err">' + esc(errText(d)) + '</p>'; return; }
+      if (d.all) { st.all = d.all; st.allAt = Date.now(); }
       st.days = d.days || [];
       renderDays(); renderTimes();
     } catch (err) {
@@ -265,8 +269,9 @@
     };
     try {
       const d = await api("book", { type: st.type, loc: st.loc, hours: st.hours, date: st.date, time: st.time, note });
-      if (!d.ok) { $("fMsg").innerHTML = '<span class="err">' + esc(errText(d)) + '</span>'; reload = d.error === "taken" || d.error === "bad_date"; return; }
+      if (!d.ok) { $("fMsg").innerHTML = '<span class="err">' + esc(errText(d)) + '</span>'; reload = d.error === "taken" || d.error === "bad_date"; if (reload) st.all = null; return; }
       st.me.bookings = d.bookings || []; renderMine(); renderPlans();
+      if (d.all) { st.all = d.all; st.allAt = Date.now(); } else st.all = null;
       if (d.dup) { $("fNote").value = ""; $("fMsg").innerHTML = '<span class="ok">' + (d.confirmed ? '這個時段已經確認了，不用再送。' : '這個時段剛剛已經送出了，等廢廢確認就好。') + '</span>'; reload = true; return; }
       await chat("【預約申請】" + dLabel(want.date) + " " + want.time + "–" + endOf(want.time, st.hours) + "　" + typeName(st.type) + "・" + st.loc + "\n（已在小網頁送出，等廢廢確認）" + (st.me.code ? "\n確認碼 " + st.me.code : ""));
       $("fNote").value = "";
@@ -292,7 +297,7 @@
     const willChat = canChat() && $("fChat") && $("fChat").checked;
     if (!confirm("確定取消 " + dLabel(bk.date) + " " + bk.time + " 的預約嗎？" + (willChat ? "\n（會同時用你的 LINE 傳一則取消訊息到目前這個聊天室）" : ""))) return;
     b.disabled = true; b.textContent = "取消中…";
-    const refresh = list => { st.me.bookings = list || []; renderMine(); if ($("plans")) renderPlans(); if ($("fDays")) loadSlots(); };
+    const refresh = list => { st.all = null; st.me.bookings = list || []; renderMine(); if ($("plans")) renderPlans(); if ($("fDays")) loadSlots(); };
     try {
       const d = await api("cancel", { id: bk.id });
       if (!d.ok) { alert(errText(d)); if (d.bookings) refresh(d.bookings); else { b.disabled = false; b.textContent = "取消"; } return; }
