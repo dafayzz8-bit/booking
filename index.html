@@ -236,12 +236,29 @@
   // 只有從聊天室（官方 LINE）打開時才能代學員傳訊息；訊息會出現在打開小網頁的那個聊天室
   const canChat = () => { try { return liff.isApiAvailable("sendMessages") && (liff.getContext() || {}).type === "utou"; } catch (e) { return false; } };
   async function chat(text){
-    if (!canChat() || !$("fChat") || !$("fChat").checked) return;
-    try { await liff.sendMessages([{ type: "text", text }]); } catch (e) { /* 傳不出去不影響預約 */ }
+    if (!canChat() || !$("fChat") || !$("fChat").checked) return "";
+    try {
+      if (liff.permission) { const p = await liff.permission.query("chat_message.write"); if (p && p.state === "prompt") return "（LINE 訊息沒傳出去：還沒允許小網頁傳訊息。下次勾選時，LINE 會跳出畫面，按「許可」就好）"; }
+      await liff.sendMessages([{ type: "text", text }]); return "";
+    }
+    catch (e) {   // 傳不出去不影響預約，但要讓學員知道
+      console.error("sendMessages", e);
+      const c = String((e && (e.code || e.message)) || "");
+      return /403|permission|scope|FORBIDDEN/i.test(c) ? "（LINE 訊息沒傳出去：需要重新授權，請關掉小網頁再打開一次，畫面出現時按「許可」）" : "（LINE 訊息沒傳出去，預約已經送出，不影響）［" + c.slice(0, 40) + "］";
+    }
   }
   function bindForm(){
     syncForm();
     $("fChatWrap").hidden = !canChat();
+    // 勾選「傳訊息」時，先確認學員已經同意 LINE 的「傳送訊息」權限；還沒同意就叫出 LINE 的授權畫面（同意後小網頁會重新打開）
+    $("fChat").addEventListener("change", async e => {
+      if (!e.target.checked || !liff.permission) return;
+      try {
+        const p = await liff.permission.query("chat_message.write");
+        if (p && p.state === "prompt") { $("fMsg").textContent = "要先在 LINE 按「許可」，才能幫你傳訊息…"; await liff.permission.requestAll(); }
+        else if (p && p.state === "unavailable") { e.target.checked = false; $("fMsg").textContent = "這個 LINE 版本不能從小網頁傳訊息，請直接在聊天室跟廢廢說。"; }
+      } catch (err) { console.error("permission", err); }
+    });
     $("fType").addEventListener("click", e => { const b = e.target.closest("[data-type]"); if (!b || b.dataset.type === st.type) return; st.type = b.dataset.type; syncForm(); loadSlots(); });
     $("fLoc").addEventListener("change", () => { st.loc = $("fLoc").value; syncForm(); loadSlots(); });
     $("fHours").addEventListener("click", e => { const b = e.target.closest("[data-h]"); if (!b || Number(b.dataset.h) === st.hours) return; st.hours = Number(b.dataset.h); syncForm(); loadSlots(); });
@@ -320,10 +337,10 @@
       st.me.bookings = d.bookings || []; renderMine(); renderPlans();
       if (d.all) { st.all = d.all; st.allAt = Date.now(); } else st.all = null;
       if (d.dup) { $("fNote").value = ""; $("fMsg").innerHTML = '<span class="ok">' + (d.confirmed ? '這個時段已經確認了，不用再送。' : '這個時段剛剛已經送出了，等廢廢確認就好。') + '</span>'; reload = true; return; }
-      await chat("【預約申請】" + dLabel(want.date) + " " + want.time + "–" + endOf(want.time, st.hours) + "　" + typeName(st.type) + "・" + st.loc + "\n（已在小網頁送出，等廢廢確認）" + (st.me.code ? "\n確認碼 " + st.me.code : ""));
+      const chatErr = await chat("【預約申請】" + dLabel(want.date) + " " + want.time + "–" + endOf(want.time, st.hours) + "　" + typeName(st.type) + "・" + st.loc + "\n（已在小網頁送出，等廢廢確認）" + (st.me.code ? "\n確認碼 " + st.me.code : ""));
       $("fNote").value = "";
       $("fMsg").innerHTML = okMsg();
-      receipt(want, popExtra());
+      receipt(want, popExtra() + (chatErr || ""));
       reload = true;
     } catch (err) {
       // 網路不穩：可能其實已經送到了，查一次「我的預約」再說
@@ -350,7 +367,8 @@
       const d = await api("cancel", { id: bk.id });
       if (!d.ok) { alert(errText(d)); if (d.bookings) refresh(d.bookings); else { b.disabled = false; b.textContent = "取消"; } return; }
       refresh(d.bookings);
-      if (willChat) await chat("【取消預約】" + dLabel(bk.date) + " " + bk.time + "–" + endOf(bk.time, bk.hours) + "　" + typeName(bk.type) + "・" + bk.loc);
+      const chatErr = willChat ? await chat("【取消預約】" + dLabel(bk.date) + " " + bk.time + "–" + endOf(bk.time, bk.hours) + "　" + typeName(bk.type) + "・" + bk.loc) : "";
+      if (chatErr) alert("已取消。" + chatErr);
     } catch (err) {
       try { const m = await api("me"); if (m && m.ok) { refresh(m.bookings); if (!(m.bookings || []).some(x => x.id === bk.id && x.canCancel)) return; } } catch (e2) {}
       alert("網路不穩，沒有取消成功，請再試一次。"); const nb = document.querySelector('[data-cancel="' + bk.id + '"]'); if (nb) { nb.disabled = false; nb.textContent = "取消"; }
