@@ -48,12 +48,31 @@
   th { color: var(--sub); font-weight: 500; }
   td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
   .pricehead { font-size: 15px; font-weight: 600; margin-top: 14px; }
+  .pop { position: fixed; inset: 0; background: rgba(31,35,40,.45); display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 50; }
+  .pop[hidden] { display: none; }
+  .pop .box { background: #fff; border-radius: 16px; padding: 26px 22px 20px; width: 100%; max-width: 360px; box-shadow: 0 12px 40px rgba(0,0,0,.18); }
+  .pop .mark { width: 44px; height: 44px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 24px; line-height: 44px; text-align: center; margin-bottom: 12px; }
+  .pop .ttl { font-size: 20px; font-weight: 700; margin: 0 0 14px; }
+  .pop .when { font-size: 17px; font-weight: 600; }
+  .pop .what { font-size: 15px; color: var(--sub); margin-top: 2px; }
+  .pop .next { font-size: 15px; line-height: 1.7; margin: 16px 0 0; }
+  .pop .btn { margin-top: 20px; }
 </style>
 </head>
 <body>
   <h1>一對一預約</h1>
   <p class="hello" id="hello">正在連線 LINE…</p>
   <div id="body"></div>
+  <div class="pop" id="pop" hidden role="dialog" aria-modal="true" aria-labelledby="popTtl">
+    <div class="box">
+      <div class="mark" aria-hidden="true">✓</div>
+      <p class="ttl" id="popTtl">已收到你的預約</p>
+      <div class="when" id="popWhen"></div>
+      <div class="what" id="popWhat"></div>
+      <p class="next" id="popNext"></p>
+      <button class="btn" type="button" id="popOk">知道了</button>
+    </div>
+  </div>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js" charset="utf-8"></script>
 <script>
   const LIFF_ID = "2013282114-P5mstRl0";
@@ -80,7 +99,12 @@
   const $ = id => document.getElementById(id);
   const st = { type: "恢復", loc: "", hours: 1, days: [], date: "", time: "", busy: false, me: null };
 
-  function fail(text){ $hello.textContent = "暫時連不上"; $body.innerHTML = '<p class="msg err">' + esc(text) + '</p><p class="sub">請稍後再打開一次；一直不行的話，直接在 LINE 跟廢廢說。</p>'; }
+  function fail(text){
+    if (text) console.error(text);   // 技術細節只留在 console，不給學員看
+    $hello.textContent = "暫時連不上";
+    $body.innerHTML = '<p class="msg err">網路有點慢，沒有讀到資料。</p><button class="btn" type="button" id="failRetry">再試一次</button><p class="sub">一直不行的話，直接在 LINE 跟廢廢說。</p>';
+    $("failRetry").addEventListener("click", () => location.reload());
+  }
 
   // 只有「讀取」會自動重試；送出預約、取消不自動重送（避免網路慢時送兩次）
   async function api(action, extra, tries){
@@ -94,7 +118,8 @@
       try { return JSON.parse(text); } catch (e) { throw new Error("回應格式不對：" + text.slice(0, 60)); }
     } catch (err) {
       if (tries > 1) { await new Promise(r => setTimeout(r, 1200)); return api(action, extra, tries - 1); }
-      throw err;
+      console.error(action, err);
+      throw new Error("網路有點慢，請再試一次。");   // 給學員看的一律是白話
     }
   }
   const errText = d => ERR[d && d.error] || "發生錯誤，請稍後再試。";
@@ -128,20 +153,27 @@
     renderPlans(); bindMine(); bindForm(); bindId(); loadSlots();
   }
   function bindMine(){ if (!$("mine")) return; renderMine(); $("mine").addEventListener("click", cancel); }
-  const footHtml = () => '<p class="sub" style="margin-top:28px"><a href="privacy.html">隱私權政策</a>：這個小網頁收集哪些資料、怎麼使用。</p>';
+  const footHtml = () => '<p class="sub" style="margin-top:28px">還沒加官方 LINE 好友？<a href="https://line.me/R/ti/p/@643qgvvt">點這裡加好友</a>，才收得到預約確認通知。</p><p class="sub"><a href="privacy.html">隱私權政策</a>：這個小網頁收集哪些資料、怎麼使用。</p>';
 
   /* ---------- 身分：第一次打開時自己選，之後要改請在 LINE 跟廢廢說 ---------- */
   const idName = v => v === "有意思" ? "有意思跑步訓練班學員" : "一般學員";
   const myId = () => (st.me && (st.me.yy || st.me.claim)) || "";
   function idHtml(ask){
-    if (!ask) return '<p class="sub">身分：' + idName(myId()) + '。要更改請在 LINE 跟廢廢說。' + (st.me.code ? '<br>你的確認碼：<b>' + esc(st.me.code) + '</b>（廢廢可能會在 LINE 跟你核對）' : '') + '</p>';
+    if (!ask) return '<p class="sub">身分：' + idName(myId()) + (st.me.yy ? '' : '（等廢廢確認，價格以確認後為準）') + '。要更改請在 LINE 跟廢廢說。' + (st.me.code ? '<br>你的確認碼：<b>' + esc(st.me.code) + '</b>（廢廢可能會在 LINE 跟你核對）' : '') + '</p>';
     const btn = v => '<button type="button" data-yy="' + v + '" aria-pressed="false">' + (v === "有意思" ? "我是有意思學員" : "不是") + '</button>';
-    return '<h2>你是有意思跑步訓練班的學員嗎？</h2><p class="sub">會依身分顯示對應的價格。</p><div class="seg" id="idSeg" style="margin-top:10px">' + btn("有意思") + btn("一般") + '</div>';
+    return '<h2>你是有意思跑步訓練班的學員嗎？</h2><p class="sub">會依身分顯示對應的價格。選了之後要改，請在 LINE 跟廢廢說。</p><div class="seg" id="idSeg" style="margin-top:10px">' + btn("有意思") + btn("一般") + '</div>';
   }
   function bindId(){
     const seg = $("idSeg"); if (!seg) return;
     seg.addEventListener("click", async e => {
       const b = e.target.closest("[data-yy]"); if (!b || b.disabled) return;
+      if (b.dataset.armed !== "1") {   // 先確認一次，避免按錯
+        seg.querySelectorAll("button").forEach(x => { x.dataset.armed = ""; x.setAttribute("aria-pressed", "false"); x.textContent = x.dataset.yy === "有意思" ? "我是有意思學員" : "不是"; });
+        b.dataset.armed = "1"; b.setAttribute("aria-pressed", "true");
+        b.textContent = (b.dataset.yy === "有意思" ? "確定是有意思學員？" : "確定不是？") + "再按一次";
+        clearTimeout(bindId.t); bindId.t = setTimeout(() => { if (b.dataset.armed === "1") { b.dataset.armed = ""; b.setAttribute("aria-pressed", "false"); b.textContent = b.dataset.yy === "有意思" ? "我是有意思學員" : "不是"; } }, 6000);
+        return;
+      }
       seg.querySelectorAll("button").forEach(x => x.disabled = true);
       try {
         const d = await api("claim", { yy: b.dataset.yy });
@@ -166,12 +198,12 @@
 
   function renderMine(){
     const list = st.me.bookings || [];
-    const label = s => s === "待確認" ? '<span class="st st-wait">等廢廢確認</span>' : s === "已成立" ? '<span class="st st-ok">已確認</span>' : s === "已婉拒" ? '<span class="st st-no">這個時段沒辦法排，請在 LINE 跟廢廢聯絡</span>' : s === "廢廢取消" ? '<span class="st st-no">廢廢取消了這個時段，請在 LINE 跟廢廢聯絡</span>' : s === "場地費" ? '<span class="st st-no">已取消（24 小時內取消或未到，收場地費 300 元）</span>' : '<span class="st">' + esc(s) + '</span>';
+    const label = (s, b) => s === "待確認" ? '<span class="st st-wait">等廢廢確認</span>' : s === "已成立" ? '<span class="st st-ok">已確認</span>' : s === "已婉拒" ? '<span class="st st-no">' + (b.reason ? '沒有成立：' + esc(b.reason) + '。' : '這個時段沒辦法排，') + '請在 LINE 跟廢廢聯絡</span>' : s === "廢廢取消" ? '<span class="st st-no">廢廢取消了這個時段，請在 LINE 跟廢廢聯絡</span>' : s === "場地費" ? '<span class="st st-no">已取消（24 小時內取消或未到，收臨時取消費 300 元）</span>' : '<span class="st">' + esc(s) + '</span>';
     $("mine").innerHTML = list.length ? list.map(b =>
       '<div class="bk"><div class="grow"><div class="when">' + esc(dLabel(b.date)) + ' ' + esc(b.time) + '–' + esc(endOf(b.time, b.hours)) + '</div>' +
-      '<div class="what">' + esc(typeName(b.type)) + '・' + esc(b.loc) + '</div>' + label(b.status) + '</div>' +
+      '<div class="what">' + esc(typeName(b.type)) + '・' + esc(b.loc) + '</div>' + label(b.status, b) + '</div>' +
       (b.canCancel ? '<button class="link" type="button" data-cancel="' + esc(b.id) + '">取消</button>' : '') + '</div>').join("") +
-      '<p class="sub">還在等確認的申請，隨時可以在這裡取消。已確認的預約，24 小時前可以在這裡取消；24 小時內要取消或改期，請在 LINE 跟廢廢說（會收 300 元場地費）。</p>'
+      '<p class="sub">還在等確認的申請，隨時可以在這裡取消。已確認的預約，24 小時前可以在這裡取消；24 小時內要取消或改期，請在 LINE 跟廢廢說（會收臨時取消費 300 元，到府也一樣）。</p>'
       : '<p class="sub">還沒有預約。</p>';
   }
 
@@ -183,6 +215,7 @@
       '<label class="f">時間</label><div class="times" id="fTimes"><p class="sub">先選日期。</p></div>' +
       '<label class="f" for="fNote" id="fNoteLabel">備註（選填）</label><textarea id="fNote" maxlength="200" placeholder="想處理的部位、狀況，或想跟廢廢說的話"></textarea>' +
       '<label class="chk" id="fChatWrap" hidden><input type="checkbox" id="fChat"> 同時用我的 LINE 傳一則訊息到「目前這個聊天室」（從官方 LINE 打開時，廢廢就會收到）</label>' +
+      '<p class="sub" id="fExp" style="color:var(--warn)" hidden></p>' +
       '<button class="btn" type="button" id="fSend" disabled>送出預約申請</button>' +
       '<p class="sub" id="fMsg">送出後要等廢廢確認才算成立，確認後會顯示在上面的「我的預約」。' + (st.me && !st.me.linked ? '第一次預約最多先送 2 筆，廢廢確認後就可以約更多。' : '') + '</p>' + (st.me && st.me.newFull ? '<p class="sub"><span class="err">目前新學員的申請比較多，暫時無法在這裡送出，請直接在 LINE 跟廢廢約時間。</span></p>' : '');
   }
@@ -233,7 +266,7 @@
       st.days = d.days || [];
       renderDays(); renderTimes();
     } catch (err) {
-      if (seq === slotSeq) $("fDays").innerHTML = '<p class="sub err">讀不到空檔（' + esc(err && err.message || err) + '）</p><button type="button" class="chip" id="fRetry">再試一次</button>';
+      if (seq === slotSeq) $("fDays").innerHTML = '<p class="sub err">網路有點慢，沒有讀到空檔。</p><button type="button" class="chip" id="fRetry">再試一次</button>';
     }
   }
 
@@ -252,9 +285,22 @@
 
   function updateSend(){
     const b = $("fSend"); if (!b) return;
+    const ex = $("fExp"), live = ((st.me && st.me.plans) || []).filter(p => p.left > 0);
+    const late = !!st.date && live.length > 0 && live.every(p => p.expires && p.expires < st.date);
+    if (ex) { ex.hidden = !late; ex.textContent = late ? "這天已超過方案的使用期限（到 " + live.map(p => p.expires).sort().pop() + "），這堂會以單堂計費。" : ""; }
     b.disabled = st.busy || !st.date || !st.time;
     b.textContent = st.date && st.time ? "送出申請：" + dLabel(st.date) + " " + st.time + "–" + endOf(st.time, st.hours) : "送出預約申請";
   }
+
+  // 送出成功的彈窗
+  function receipt(w, extra){
+    $("popWhen").textContent = dLabel(w.date) + " " + w.time + "–" + endOf(w.time, w.hours);
+    $("popWhat").textContent = typeName(w.type) + "・" + w.loc;
+    $("popNext").textContent = "廢廢確認後預約才會成立，可以在下方「我的預約」看到狀態。" + (extra || "");
+    $("pop").hidden = false;
+    $("popOk").focus();
+  }
+  document.addEventListener("click", e => { if (e.target.id === "popOk" || e.target.id === "pop") $("pop").hidden = true; });
 
   async function send(){
     if (st.busy || !st.date || !st.time) return;
@@ -262,7 +308,8 @@
     if (st.loc === "到府" && !note) { $("fMsg").innerHTML = '<span class="err">' + ERR.need_address + '</span>'; $("fNote").focus(); return; }
     st.busy = true; updateSend(); $("fMsg").textContent = "送出中…";
     let reload = false;
-    const want = { date: st.date, time: st.time };
+    const want = { date: st.date, time: st.time, hours: st.hours, type: st.type, loc: st.loc };
+    const popExtra = () => { const pend = (st.me.bookings || []).filter(b => b.status === "待確認").length; return !st.me.linked && pend >= 2 ? "第一次預約最多先送 2 筆，廢廢確認後就可以約更多。" : ""; };
     const okMsg = () => {
       const pend = (st.me.bookings || []).filter(b => b.status === "待確認").length;
       return '<span class="ok">已送出！等廢廢確認後就成立了。' + (!st.me.linked && pend >= 2 ? '第一次預約最多先送 2 筆，廢廢確認後就可以約更多。' : '要約下一堂可以繼續選。') + '</span>';
@@ -276,13 +323,14 @@
       await chat("【預約申請】" + dLabel(want.date) + " " + want.time + "–" + endOf(want.time, st.hours) + "　" + typeName(st.type) + "・" + st.loc + "\n（已在小網頁送出，等廢廢確認）" + (st.me.code ? "\n確認碼 " + st.me.code : ""));
       $("fNote").value = "";
       $("fMsg").innerHTML = okMsg();
+      receipt(want, popExtra());
       reload = true;
     } catch (err) {
       // 網路不穩：可能其實已經送到了，查一次「我的預約」再說
       try {
         const m = await api("me");
         if (m && m.ok) { st.me.bookings = m.bookings || []; renderMine(); renderPlans(); }
-        if (m && m.ok && (m.bookings || []).some(b => b.date === want.date && b.time === want.time && (b.status === "待確認" || b.status === "已成立"))) { $("fNote").value = ""; $("fMsg").innerHTML = okMsg(); reload = true; }
+        if (m && m.ok && (m.bookings || []).some(b => b.date === want.date && b.time === want.time && (b.status === "待確認" || b.status === "已成立"))) { $("fNote").value = ""; $("fMsg").innerHTML = okMsg(); receipt(want, popExtra()); reload = true; }
         else $("fMsg").innerHTML = '<span class="err">網路不穩，這筆沒有送出，請再按一次。</span>';
       } catch (e2) { $("fMsg").innerHTML = '<span class="err">網路不穩，不確定有沒有送出。請等一下再打開小網頁，看「我的預約」有沒有這筆，沒有再約一次。</span>'; }
     } finally {
@@ -312,7 +360,7 @@
   function priceHtml(){
     const row = (a, b, c) => '<tr><td>' + a + '</td><td class="n">' + b + '</td><td class="n">' + c + '</td></tr>';
     const head = '<tr><th></th><th class="n">1 小時</th><th class="n">1.5 小時</th></tr>';
-    const yy = myId();
+    const yy = (st.me && st.me.yy) || "";   // 廢廢確認過的身分才只顯示一種價目；還沒確認就兩種都列
     const yyT = '<div class="pricehead">運動恢復（有意思學員價）</div><table>' + head + row("單堂", "1,400", "1,700") + row("5 堂（2 個月內用完）", "1,300", "1,600") + row("10 堂（4 個月內用完）", "1,200", "1,500") + '</table>';
     const genT = '<div class="pricehead">運動恢復（一般價）</div><table>' + head + row("單堂", "1,800", "2,300") + row("5 堂（6 週內用完）", "1,700", "2,200") + row("10 堂（13 週內用完）", "1,500", "2,000") + '</table>';
     return '<h2>價目</h2><details><summary>看方案與價格（每堂）</summary>' +
@@ -320,6 +368,29 @@
       '<div class="pricehead">肌力訓練（1 小時）</div><table><tr><th></th><th class="n">每堂</th></tr><tr><td>單堂</td><td class="n">1,800</td></tr><tr><td>10 堂</td><td class="n">1,700</td></tr><tr><td>20 堂</td><td class="n">1,500</td></tr></table>' +
       '<p class="sub">到府是 1.5 小時。想購買方案，直接在 LINE 跟廢廢說。</p></details>';
   }
+
+  // 切回小網頁（離開超過 30 秒）：重新讀「我的預約」、堂數和空檔，已選的日期時段還在就保留
+  let hiddenAt = 0;
+  document.addEventListener("visibilitychange", async () => {
+    if (document.hidden) { hiddenAt = Date.now(); return; }
+    if (!hiddenAt || Date.now() - hiddenAt < 30000 || !st.me || st.busy || !$("pop").hidden) return;
+    hiddenAt = 0;
+    try {
+      const d = await api("me");
+      if (!d || !d.ok || st.busy) return;
+      if (d.status !== st.me.status || d.linked !== st.me.linked || d.yy !== st.me.yy || !$("fSend")) { render(d); return; }
+      st.me = d;
+      if (d.all) { st.all = d.all; st.allAt = Date.now(); }
+      renderPlans(); renderMine();
+      const days = (st.all || {})[st.type + "|" + st.loc + "|" + st.hours];
+      if (days) {
+        st.days = days;
+        const day = days.find(x => x.date === st.date);
+        if (!day) { st.date = ""; st.time = ""; } else if (day.times.indexOf(st.time) < 0) st.time = "";
+        renderDays(); renderTimes();
+      }
+    } catch (e) {}
+  });
 
   liff.init({ liffId: LIFF_ID })
     .then(async () => {
