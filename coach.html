@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Baloo+2:wght@600;700&display=swap" rel="stylesheet">
 <title>跑班教練頁</title>
 <style>
-  :root { --ink:#1f2328; --sub:#6b6f76; --line:#e6e4dc; --accent:#2f6f4f; --accent-soft:#e7f0ea; --bg:#fafaf7; --warn:#9a5b00; --err:#b42318; }
+  :root { --ink:#1F2B4D; --sub:#64708F; --line:#E0E6F2; --accent:#2F5199; --accent-soft:#E2E9F8; --bg:#F4F6FB; --sun:#F2C246; --sun-soft:#FDF3D3; --warn:#8A5A00; --err:#C2482B; --num:"Baloo 2","Noto Sans TC",sans-serif; }
   * { box-sizing: border-box; }
   body { font-family: -apple-system, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; margin: 0; color: var(--ink); background: var(--bg); -webkit-text-size-adjust: 100%; }
   header { padding: 20px 20px 8px; }
@@ -57,6 +58,23 @@
     .item { grid-template-columns: 1fr 56px 56px; }
     .item .fq { grid-column: 1 / 3; } .item .x { justify-self: end; }
   }
+  /* 有意思品牌樣式（跟練小幫手同一套配色、字型） */
+  body { font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; line-height: 1.75; }
+  h2 { font-size: 21px; font-weight: 700; color: var(--ink); letter-spacing: 0; margin: 30px 0 10px; line-height: 1.4; }
+  .hello { font-weight: 400; }
+  .btn { border-radius: 14px; font-weight: 700; }
+  .seg button, .chip, .tabs button { font-weight: 700; border-width: 1.5px; }
+  select, textarea, .in, #fAddr { border-width: 1.5px; border-radius: 12px; }
+  header { background: var(--accent); color: #fff; padding: 18px 20px 16px; }
+  h1 { color: #fff; opacity: .9; font-size: 14px; font-weight: 500; letter-spacing: 0; }
+  .hello { color: #fff; font-size: 22px; font-weight: 700; }
+  h2 { font-size: 19px; margin: 26px 0 8px; }
+  .wrap { margin-top: 8px; }
+  .stu { border-radius: 12px; }
+  .stu .nm { font-weight: 700; }
+  .fig b { font-family: var(--num); font-size: 30px; }
+  .note { background: #fff; border: 1.5px solid var(--line); border-radius: 16px; padding: 12px 16px; margin-bottom: 10px; }
+  .pick { border-width: 1.5px; border-radius: 12px; }
 </style>
 </head>
 <body>
@@ -66,13 +84,13 @@
 <script>
   const LIFF_ID = "2013282114-P5mstRl0";
   const API_URL = "https://script.google.com/macros/s/AKfycbwfS4IYQhiYZJFcBvGQZz0ZS-mcPNXq-BF3nqOHn9cxKnt9-oTzNCfJHNtjFdWdHytaPA/exec";
-  const ERR = { not_coach: "你的教練權限還沒開通。", busy: "現在使用的人比較多，請再按一次。", bad_request: "資料不太對，請重新整理再試。", auth: "LINE 身分驗證沒有通過，請重新打開。", busy_new: "今天申請的人太多了，請明天再試。" };
+  const ERR = { not_coach: "你的教練權限還沒開通。", busy: "現在使用的人比較多，請再按一次。", bad_request: "資料不太對，請重新整理再試。", auth: "LINE 身分驗證沒有通過，請重新打開。", busy_new: "今天申請的人太多了，請明天再試。", sched_long: "課表最多 4000 字，請刪掉已經過去的週次再存。", sched_conflict: "另一位教練剛剛改過這份課表。" };
   const FREQ = ["一週1次", "一週2次", "一週3次", "一週4次", "一週5次", "每天"];
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
   const pad2 = n => String(n).padStart(2, "0");
   const errText = d => ERR[d && d.error] || "發生錯誤，請稍後再試。";
-  const st = { home: null, cur: "", det: null, tab: "rec", draft: [], gl: null, filter: "" };
+  const st = { home: null, cur: "", det: null, tab: "rec", draft: [], gl: null, filter: "", noteKind: "給學員", flash: "" };
 
   async function api(action, extra){
     const idToken = liff.getIDToken();
@@ -117,7 +135,10 @@
     const d = await api("coach");
     if (!d.ok) { $("app").innerHTML = '<p class="sub err" style="padding:0 20px">' + esc(errText(d)) + '</p>'; return; }
     st.home = d;
-    $("app").innerHTML = '<div class="mobsel"><select id="mSel"></select></div><div class="wrap"><nav class="list" id="list"></nav><main class="main" id="main"></main></div>';
+    $("app").innerHTML = '<div style="padding:0 20px;max-width:320px"><input class="in" id="flt" placeholder="找學員（名字或 LINE 名稱）" style="margin:6px 0 4px"></div><div class="mobsel"><select id="mSel"></select></div><div class="wrap"><nav class="list" id="list"></nav><main class="main" id="main"></main></div>';
+    $("flt").value = st.filter;
+    $("flt").addEventListener("input", e => { if (e.isComposing) return; st.filter = e.target.value; drawList(); });   // 注音選字中先不篩
+    $("flt").addEventListener("compositionend", e => { st.filter = e.target.value; drawList(); });
     drawList();
     const keep = d.students.find(s => s.key === st.cur);
     if (keep) openStu(keep.key); else $("main").innerHTML = '<p class="sub">' + (d.students.length ? '選一位學員。' : '還沒有跑班學員。學員在學員頁填名字後，會出現在這裡等你確認。') + '</p>';
@@ -134,12 +155,11 @@
   }
   function drawList(){
     const pend = st.home.students.filter(s => s.st === "待確認").length;
-    $("list").innerHTML = '<input class="in" id="flt" placeholder="找學員" value="' + esc(st.filter) + '" style="margin:6px 0 4px">' +
+    $("list").innerHTML =
       (pend ? '<p class="sub warn">' + pend + ' 位等你確認</p>' : '') +
-      sorted().map(s => '<button class="stu" data-k="' + esc(s.key) + '" aria-current="' + (s.key === st.cur) + '"><div class="nm">' + esc(s.name || s.line) + (s.one ? '<span class="tag ok">一對一</span>' : '') + '</div><div class="meta">' + meta(s) + '</div></button>').join("");
-    $("mSel").innerHTML = '<option value="">選學員（' + st.home.students.length + ' 位）</option>' + sorted().map(s => '<option value="' + esc(s.key) + '"' + (s.key === st.cur ? ' selected' : '') + '>' + esc((s.st === "待確認" ? "【待確認】" : "") + (s.name || s.line)) + '</option>').join("");
+      sorted().map(s => '<button class="stu" data-k="' + esc(s.key) + '" aria-current="' + (s.key === st.cur) + '"><div class="nm">' + esc(s.name || s.line) + '</div><div class="meta">' + meta(s) + '</div></button>').join("");
+    $("mSel").innerHTML = '<option value="">選學員（' + st.home.students.length + ' 位）</option>' + sorted().map(s => '<option value="' + esc(s.key) + '"' + (s.key === st.cur ? ' selected' : '') + '>' + esc((s.st === "待確認" ? "【待確認】" : s.st === "不通過" ? "【不通過】" : "") + (s.name || s.line) + (s.st === "已確認" ? "（" + meta(s).replace(/<[^>]+>/g, "") + "）" : "")) + '</option>').join("");
     $("list").onclick = e => { const b = e.target.closest("[data-k]"); if (b) openStu(b.dataset.k); };
-    $("flt").oninput = e => { st.filter = e.target.value; const pos = e.target.selectionStart; drawList(); $("flt").focus(); $("flt").setSelectionRange(pos, pos); };
     $("mSel").onchange = e => { if (e.target.value) openStu(e.target.value); };
   }
   const stuOf = k => st.home.students.find(s => s.key === k);
@@ -161,8 +181,14 @@
       '<label class="sub" for="cfName">名字（可以修正）</label><input id="cfName" class="in" maxlength="20" value="' + esc(s.name) + '" style="max-width:300px">' +
       '<div><button class="btn" id="cfYes">確認是跑班學員</button> ' + (s.st === "待確認" ? '<button class="btn danger" id="cfNo">不是跑班學員</button>' : '') + '</div><p class="sub err" id="cfMsg"></p>';
     const go = async yes => {
-      try { const d = await api("cconfirm", { key: s.key, yes, name: $("cfName").value.trim() }); if (!d.ok) throw new Error(errText(d)); st.home.students = d.students; drawList(); openStu(s.key); }
-      catch (e) { $("cfMsg").textContent = e.message; }
+      const btns = ["cfYes", "cfNo"].map($).filter(Boolean); btns.forEach(b => b.disabled = true); $("cfMsg").className = "sub"; $("cfMsg").textContent = "處理中…";
+      try {
+        const d = await api("cconfirm", { key: s.key, yes, name: $("cfName").value.trim() }); if (!d.ok) throw new Error(errText(d));
+        st.home.students = d.students;
+        if (yes) st.flash = d.notice === "ok" ? "已確認，也用官方 LINE 通知學員了。" : d.notice === "skip" ? "已確認。學員沒加官方 LINE 好友，收不到通知，請直接在 LINE 告訴他。" : d.notice ? "已確認。這次沒有傳出 LINE 通知，請直接在 LINE 告訴學員。" : "已確認。";
+        drawList(); if (st.cur === s.key) openStu(s.key);
+      }
+      catch (e) { $("cfMsg").className = "sub err"; $("cfMsg").textContent = e.message; btns.forEach(b => b.disabled = false); }
     };
     $("cfYes").onclick = () => go(true);
     if ($("cfNo")) $("cfNo").onclick = () => { if (confirm("確定這位不是跑班學員？")) go(false); };
@@ -173,7 +199,8 @@
     const wk = new Date(); wk.setDate(wk.getDate() - 6); const from = dayStr(wk);
     const runs = d.runs || [], km7 = runs.filter(x => x.d >= from).reduce((a, x) => a + x.km, 0);
     const lp = (d.pains || []).find(p => p.pain != null);
-    $("main").innerHTML = '<p class="hello" style="font-size:22px">' + esc(s.name) + (s.one ? '<span class="tag ok">一對一</span>' : '') + '</p><p class="sub">LINE：' + esc(s.line) + '</p>' +
+    const flash = st.flash; st.flash = "";
+    $("main").innerHTML = (flash ? '<p class="sub ok">' + esc(flash) + '</p>' : '') + '<p class="hello" style="font-size:22px">' + esc(s.name) + '</p><p class="sub">LINE：' + esc(s.line) + '</p>' +
       '<div class="figs"><div class="fig"><b>' + (Math.round(km7 * 10) / 10) + '</b><span>最近 7 天公里</span></div><div class="fig"><b>' + (lp ? lp.pain : "–") + '</b><span>最近痠痛' + (lp ? '（' + esc(String(lp.at).slice(5, 10)) + '）' : '') + '</span></div><div class="fig"><b>' + Object.keys(d.watched || {}).length + '</b><span>看過的跟練影片</span></div></div>' +
       '<div class="seg" id="stTabs" style="margin-top:18px">' + TABS.map(t => '<button data-t="' + t[0] + '" aria-pressed="' + (st.tab === t[0]) + '">' + t[1] + '</button>').join("") + '</div><div id="pane"></div>';
     $("stTabs").onclick = e => { const b = e.target.closest("[data-t]"); if (!b) return; st.tab = b.dataset.t; renderStu(); };
@@ -197,14 +224,26 @@
   }
   function paneSched(){
     const s = st.det.sched || {};
-    $("pane").innerHTML = '<p class="sub">一天一行，開頭寫日期，例如：<br>12/24 E 8K<br>12/26 I 1K×5（休 2 分）<br>學員頁會標出當天的課。</p>' +
-      '<textarea id="sTxt" style="min-height:260px;margin-top:10px">' + esc(s.text) + '</textarea>' +
+    $("pane").innerHTML = '<p class="sub">兩種寫法都可以：<br>① 週菜單（不寫日期）：用「/」分開不同天的課，例如<br>8K jog / 10&#39; WU 3×3K @7:20/KM R2&#39; jog 10&#39; CD / 週末 16K LSD +6ST<br>學員頁會整份列出來。<br>② 排日期：一天一行，開頭寫日期，例如 12/24 E 8K，學員頁會標出當天的課。</p>' +
+      '<textarea id="sTxt" maxlength="4000" style="min-height:260px;margin-top:10px">' + esc(s.text) + '</textarea>' +
       '<button class="btn" id="sSave">儲存課表</button><p class="sub" id="sMsg">' + (s.at ? esc(s.by) + ' 更新於 ' + esc(s.at) : '') + '</p>';
     $("sSave").onclick = async () => {
+      const key = st.cur, mine = $("sTxt").value;
       $("sSave").disabled = true;
-      try { const d = await api("csched", { key: st.cur, text: $("sTxt").value }); if (!d.ok) throw new Error(errText(d)); st.det.sched = d.sched; stuOf(st.cur).sched = !!d.sched.text.trim(); drawList(); $("sMsg").className = "sub ok"; $("sMsg").textContent = "存好了，學員重新打開學員頁就看得到。"; }
-      catch (e) { $("sMsg").className = "sub err"; $("sMsg").textContent = e.message; }
-      $("sSave").disabled = false;
+      try {
+        const d = await api("csched", { key, text: mine, base: s.text || "" });
+        if (st.cur !== key || !$("sSave")) return;   // 存的途中換了學員或分頁
+        if (d.error === "sched_conflict" && d.sched) {
+          st.det.sched = d.sched; paneSched();
+          $("sMsg").className = "sub err"; $("sMsg").textContent = "另一位教練（" + (d.sched.by || "") + "）剛剛改過這份課表，上面已經換成最新版本。你剛剛打的內容在下面，請合併後再存一次。";
+          $("sMsg").insertAdjacentHTML("afterend", '<textarea readonly style="min-height:160px;margin-top:6px;opacity:.85">' + esc(mine) + '</textarea>');
+          return;
+        }
+        if (!d.ok) throw new Error(errText(d));
+        st.det.sched = d.sched; stuOf(key).sched = !!d.sched.text.trim(); drawList(); paneSched(); $("sMsg").className = "sub ok"; $("sMsg").textContent = "存好了，學員重新打開學員頁就看得到。";
+      }
+      catch (e) { if (st.cur === key && $("sMsg")) { $("sMsg").className = "sub err"; $("sMsg").textContent = e.message; } }
+      if ($("sSave")) $("sSave").disabled = false;
     };
   }
   /* 功課：從動作庫和跟練影片挑，填組數、每組、頻率 */
@@ -226,9 +265,10 @@
     $("hSend").onclick = async () => {
       if (!st.draft.length) { $("hMsg").className = "sub err"; $("hMsg").textContent = "先加入至少一個動作。"; return; }
       const items = st.draft.map(x => ({ n: x.n, u: x.u, s: (x.sets ? x.sets + "組×" : "") + (x.reps || ""), f: x.f }));
+      const key = st.cur;
       $("hSend").disabled = true;
-      try { const d = await api("chw", { key: st.cur, items }); if (!d.ok) throw new Error(errText(d)); st.det.hw = d.hw; st.draft = []; paneHw(); $("hMsg").className = "sub ok"; $("hMsg").textContent = "派出了，5 分鐘內會用官方 LINE 傳給學員。"; }
-      catch (e) { $("hMsg").className = "sub err"; $("hMsg").textContent = e.message; $("hSend").disabled = false; }
+      try { const d = await api("chw", { key, items }); if (!d.ok) throw new Error(errText(d)); if (st.cur !== key || !$("hSend")) return; st.det.hw = d.hw; st.draft = []; paneHw(); $("hMsg").className = "sub ok"; $("hMsg").textContent = "派出了，5 分鐘內會用官方 LINE 傳給學員。"; }
+      catch (e) { if (st.cur === key && $("hMsg")) { $("hMsg").className = "sub err"; $("hMsg").textContent = e.message; $("hSend").disabled = false; } }
     };
   }
   function drawItems(){
@@ -242,20 +282,23 @@
   }
   function paneNote(){
     const notes = st.det.notes || [];
-    $("pane").innerHTML = '<div class="seg" id="nKind"><button data-v="給學員" aria-pressed="true">給學員看的重點</button><button data-v="教練評估" aria-pressed="false">教練評估（學員看不到）</button></div>' +
-      '<textarea id="nTxt" maxlength="1500" placeholder="例如：這次處理了右小腿，這週輕鬆跑為主，間歇先停一次"></textarea><button class="btn" id="nSave">新增</button><p class="sub" id="nMsg"></p>' +
+    $("pane").innerHTML = '<div class="seg" id="nKind"><button data-v="給學員" aria-pressed="' + (st.noteKind === "給學員") + '">給學員看的重點</button><button data-v="教練評估" aria-pressed="' + (st.noteKind === "教練評估") + '">教練評估（學員看不到）</button></div>' +
+      '<textarea id="nTxt" maxlength="1500" placeholder="例如：這次處理了右小腿，這週輕鬆跑為主，間歇先停一次"></textarea><button class="btn" id="nSave"></button><p class="sub" id="nMsg"></p>' +
       ['給學員', '教練評估'].map(k => '<h2>' + (k === '給學員' ? '給學員看的重點' : '教練評估（學員看不到）') + '</h2>' + (notes.filter(n => n.kind === k).map(n => '<div class="note"><div class="nt">' + esc(n.text) + '</div><div class="who">' + esc(n.by) + '・' + esc(String(n.at).slice(0, 16)) + '<button class="x" data-del="' + esc(n.id) + '">刪除</button></div></div>').join("") || '<p class="sub">還沒有。</p>')).join("");
-    let kind = "給學員";
-    $("nKind").onclick = e => { const b = e.target.closest("[data-v]"); if (!b) return; kind = b.dataset.v; $("nKind").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); };
+    const label = () => { $("nSave").textContent = st.noteKind === "給學員" ? "新增（學員看得到）" : "新增（只有教練看得到）"; };
+    label();
+    $("nKind").onclick = e => { const b = e.target.closest("[data-v]"); if (!b) return; st.noteKind = b.dataset.v; $("nKind").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); label(); };
     $("nSave").onclick = async () => {
       const text = $("nTxt").value.trim(); if (!text) return;
+      const key = st.cur, kind = st.noteKind;
       $("nSave").disabled = true;
-      try { const d = await api("cnote", { key: st.cur, kind, text }); if (!d.ok) throw new Error(errText(d)); st.det.notes = d.notes; paneNote(); $("nMsg").className = "sub ok"; $("nMsg").textContent = kind === "給學員" ? "存好了，學員在學員頁看得到。" : "存好了，只有教練看得到。"; }
-      catch (e) { $("nMsg").className = "sub err"; $("nMsg").textContent = e.message; $("nSave").disabled = false; }
+      try { const d = await api("cnote", { key, kind, text }); if (!d.ok) throw new Error(errText(d)); if (st.cur !== key || !$("nSave")) return; st.det.notes = d.notes; paneNote(); $("nMsg").className = "sub ok"; $("nMsg").textContent = kind === "給學員" ? "存好了，學員在學員頁看得到。" : "存好了，只有教練看得到。"; }
+      catch (e) { if (st.cur === key && $("nMsg")) { $("nMsg").className = "sub err"; $("nMsg").textContent = e.message; $("nSave").disabled = false; } }
     };
     $("pane").onclick = async e => {
       const b = e.target.closest("[data-del]"); if (!b || !confirm("刪除這則筆記？")) return;
-      try { const d = await api("cnotedel", { key: st.cur, id: b.dataset.del }); if (!d.ok) throw new Error(errText(d)); st.det.notes = d.notes; paneNote(); }
+      const key = st.cur;
+      try { const d = await api("cnotedel", { key, id: b.dataset.del }); if (!d.ok) throw new Error(errText(d)); if (st.cur !== key || !$("nSave")) return; st.det.notes = d.notes; paneNote(); }
       catch (err) { alert(err.message); }
     };
   }

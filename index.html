@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Baloo+2:wght@600;700&display=swap" rel="stylesheet">
 <title>學員頁</title>
 <style>
-  :root { --ink:#1f2328; --sub:#6b6f76; --line:#e6e4dc; --accent:#2f6f4f; --accent-soft:#e7f0ea; --bg:#fafaf7; --warn:#9a5b00; --err:#b42318; }
+  :root { --ink:#1F2B4D; --sub:#64708F; --line:#E0E6F2; --accent:#2F5199; --accent-soft:#E2E9F8; --bg:#F4F6FB; --sun:#F2C246; --sun-soft:#FDF3D3; --warn:#8A5A00; --err:#C2482B; --num:"Baloo 2","Noto Sans TC",sans-serif; }
   * { box-sizing: border-box; }
   body { font-family: -apple-system, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; margin: 0; padding: 28px 20px 56px; color: var(--ink); background: var(--bg); -webkit-text-size-adjust: 100%; }
   h1 { font-size: 15px; font-weight: 600; color: var(--sub); margin: 0 0 6px; letter-spacing: .04em; }
@@ -87,6 +88,37 @@
   .vid .seen { width: 20px; flex: none; color: var(--accent); font-weight: 700; }
   .cat { font-size: 14px; font-weight: 600; margin: 16px 0 0; }
   .ans { font-size: 15px; line-height: 1.7; margin: 4px 0 8px; }
+  /* 有意思品牌樣式（跟練小幫手同一套配色、字型） */
+  body { font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; line-height: 1.75; }
+  h2 { font-size: 21px; font-weight: 700; color: var(--ink); letter-spacing: 0; margin: 30px 0 10px; line-height: 1.4; }
+  .hello { font-weight: 400; }
+  .btn { border-radius: 14px; font-weight: 700; }
+  .seg button, .chip, .tabs button { font-weight: 700; border-width: 1.5px; }
+  select, textarea, .in, #fAddr { border-width: 1.5px; border-radius: 12px; }
+  body { padding: 0 16px 56px; }
+  h1 { margin: 0 -16px; padding: 20px 16px 0 74px; background: var(--accent); color: #fff; font-size: 23px; font-weight: 700; font-style: italic; letter-spacing: 0; position: relative; line-height: 1.3; }
+  h1::before { content: "有"; position: absolute; left: 16px; top: 16px; width: 46px; height: 46px; box-sizing: border-box; border-radius: 50%; background: var(--sun); border: 4px solid #fff; color: var(--accent); font-size: 18px; font-style: normal; display: flex; align-items: center; justify-content: center; }
+  .hello { margin: 0 -16px 6px; padding: 0 16px 18px 74px; background: var(--accent); color: #fff; font-size: 14px; }
+  .tabs { padding: 12px 0 8px; margin: 0; }
+  .tabs button { font-size: 14px; padding: 8px 4px; color: var(--accent); }
+  .tabs button[aria-pressed="true"] { color: #fff; }
+  .plan, .bk, .hw, .note { background: #fff; border: 1.5px solid var(--line); border-radius: 18px; padding: 16px 18px; margin-bottom: 12px; }
+  .plan .label, .bk .when, .hw .nm { font-weight: 700; font-size: 17px; }
+  .plan .left, .big { font-family: var(--num); }
+  .hw a, .tlink { font-weight: 700; }
+  .st-wait { display: inline-block !important; background: var(--sun-soft); color: var(--ink); border-radius: 999px; padding: 1px 10px; font-weight: 500; }
+  .today { background: var(--accent-soft); color: var(--accent); border-radius: 14px; }
+  .wk { background: #fff; border: 1.5px solid var(--line); border-radius: 18px; padding: 16px 18px; }
+  .wk .r { display: flex; gap: 12px; align-items: flex-start; padding: 6px 0; font-weight: 700; font-size: 17px; }
+  .wk .nb { flex: none; min-width: 40px; height: 40px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; font-family: var(--num); font-size: 15px; }
+  .wk .r:nth-child(even) .nb { background: var(--sun); color: var(--ink); }
+  .wk .r > span:last-child { padding-top: 6px; line-height: 1.6; }
+  details { background: #fff; border: 1.5px solid var(--line); border-radius: 18px; padding: 4px 18px; margin-top: 10px; }
+  details[open] { padding-bottom: 10px; }
+  summary { font-weight: 700; font-size: 16px; padding: 10px 0; }
+  .vid:last-child, .sl:last-child { border-bottom: 0; }
+  .cat { font-size: 16px; font-weight: 700; margin: 20px 0 0; }
+  .pain button[aria-pressed="true"] { font-weight: 700; }
 </style>
 </head>
 <body>
@@ -133,7 +165,10 @@
     bad_name: "請填上名字。",
     run_rejected: "這個 LINE 帳號沒有對應到跑班學員，請在 LINE 跟教練說。",
     run_not_ok: "教練還沒確認你的跑班資料，確認後就能記錄。",
-    bad_run: "距離或時間不太對，請再檢查一次。"
+    bad_run: "距離只要填數字（例如 5 或 5.5，最多 100 公里），時間至少要填分鐘。",
+    run_date: "日期只能選今天或 60 天內的日子。",
+    run_limit: "今天已經記了 20 筆跑步，明天再記。",
+    hw_changed: "功課剛剛換新了，畫面已經更新，請重新勾選再送出。"
   };
   const $hello = document.getElementById("hello"), $body = document.getElementById("body");
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
@@ -181,7 +216,7 @@
     $hello.textContent = "你好，" + (d.name || "你");
     if (!st.tab) {
       let saved = ""; try { saved = localStorage.getItem("tab") || ""; } catch (e) {}
-      st.tab = TABS.some(t => t[0] === saved) ? saved : ((d.run && d.run.st) || d.status !== "bound" ? "run" : "one");
+      st.tab = TABS.some(t => t[0] === saved) ? saved : ((d.run && d.run.st === "已確認") || d.status !== "bound" ? "run" : "one");
     }
     if (!st.gl) loadGl().catch(() => {});   // 課表類型要用跟練資料裡的縮寫
     if (!st.tabsBound) { st.tabsBound = true; $("tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (!b || b.dataset.tab === st.tab) return; st.tab = b.dataset.tab; $body.onclick = null; showTab(); }); }
@@ -203,17 +238,20 @@
       idHtml(false) +
       '<h2>剩餘堂數</h2><div id="plans"></div>' +
       '<h2>我的預約</h2><div id="mine"></div>' +
-      (d.linked && d.hw && d.hw.cur && !runOk() ? '<h2>我的功課</h2><div id="hw"></div>' : '') +
+      (d.linked && d.hw && d.hw.cur ? '<h2>我的功課</h2><div id="hw"></div>' : '') +
       '<h2>預約時段</h2>' + formHtml() +
       pastHtml() + priceHtml() + footHtml();
-    renderPlans(); bindMine(); bindForm(); bindId(); loadSlots(); renderHw();
+    renderPlans(); bindMine(); bindForm(); bindId(); loadSlots(); renderHw("one");
   }
   function bindMine(){ if (!$("mine")) return; renderMine(); $("mine").addEventListener("click", cancel); }
   /* ---------- 我的功課：廢廢派的動作＋回報（做了哪些、痠痛 0–10、留言） ---------- */
   const safeUrl = u => /^https:\/\//.test(String(u || "")) ? String(u) : "";
-  function renderHw(){
+  // src：one＝一對一（廢廢派的），run＝跑班（教練們派的）；兩邊的功課與回報分開存
+  function renderHw(src){
     const box = $("hw"); if (!box) return;
-    const hw = st.me.hw, cur = hw.cur, items = cur.items || [];
+    const run = src === "run", who = run ? "教練" : "廢廢";
+    const hw = run ? runOf().hw : st.me.hw; if (!hw || !hw.cur) return;
+    const cur = hw.cur, items = cur.items || [];
     const rp = hw.reports || [];
     box.innerHTML = items.map(x => '<div class="hw"><div class="nm">' + esc(x.n) + '</div><div class="dose">' + esc([x.s, x.f].filter(Boolean).join("・")) + '</div>' +
         (safeUrl(x.u) ? '<a href="' + esc(safeUrl(x.u)) + '" target="_blank" rel="noopener">看示範影片</a>' : '') + '</div>').join("") +
@@ -222,8 +260,8 @@
       '<label class="f">現在的痠痛／疼痛（0 = 完全不會，10 = 非常痛）</label>' +
       '<div class="pain" id="hwPain">' + Array.from({ length: 11 }, (_, k) => '<button type="button" aria-pressed="false" data-v="' + k + '">' + k + '</button>').join("") + '</div>' +
       '<div class="scale"><span>完全不會</span><span>非常痛</span></div>' +
-      '<label class="f" for="hwNote">想跟廢廢說的話（可以不寫）</label><textarea id="hwNote" maxlength="300" placeholder="例如：右邊做起來比較緊"></textarea>' +
-      (hw.consent ? '' : '<label class="chk"><input type="checkbox" id="hwOk"> 我同意把回報內容（做了哪些、痠痛程度、留言）存起來，給廢廢追蹤我的狀況。<a href="privacy.html">隱私權政策</a></label>') +
+      '<label class="f" for="hwNote">想跟' + who + '說的話（可以不寫）</label><textarea id="hwNote" maxlength="300" placeholder="例如：右邊做起來比較緊"></textarea>' +
+      (hw.consent ? '' : '<label class="chk"><input type="checkbox" id="hwOk"> 我同意把回報內容（做了哪些、痠痛程度、留言）存起來，給' + who + '追蹤我的狀況。<a href="privacy.html" target="_blank">隱私權政策</a></label>') +
       '<button class="btn" type="button" id="hwSend">送出回報</button><p class="sub" id="hwMsg"></p>' +
       (rp.length ? '<label class="f">最近的回報</label>' + rp.map(r => '<div class="rp">' + esc(String(r.at).slice(5)) + '　痠痛 ' + esc(r.pain == null ? "–" : r.pain) + (r.done ? '　做了：' + esc(r.done) : '') + (r.note ? '<br>' + esc(r.note) : '') + '</div>').join("") : '');
     let pain = null;
@@ -241,16 +279,20 @@
       const done = Array.from(box.querySelectorAll(".hwDone:checked")).map(c => items[Number(c.value)].n);
       btn.disabled = true; btn.textContent = "送出中…"; msg.textContent = "";
       try {
-        const d = await api("report", { done, pain, note: $("hwNote").value, consent: hw.consent || $("hwOk").checked });
-        if (!d.ok) { msg.textContent = errText(d); btn.disabled = false; btn.textContent = "送出回報"; return; }
-        st.me.hw = d.hw;
-        if (st.me.run && st.me.run.pains && d.hw.reports && d.hw.reports[0]) st.me.run.pains.unshift(d.hw.reports[0]);
-        if (st.tab === "run") renderRun(); else renderHw();
-        $("hwMsg").className = "sub ok"; $("hwMsg").textContent = "回報送出了，廢廢會看到。";
+        const d = await api("report", { src: run ? "run" : "one", hwId: cur.id, done, pain, note: $("hwNote").value, consent: hw.consent || $("hwOk").checked });
+        if (!d.ok) {
+          if (d.error === "hw_changed" && d.hw && $("hw")) { if (run) st.me.run.hw = d.hw; else st.me.hw = d.hw; renderHw(src); $("hwMsg").className = "sub err"; $("hwMsg").textContent = errText(d); return; }
+          msg.textContent = errText(d); btn.disabled = false; btn.textContent = "送出回報"; return;
+        }
+        if (!$("hw")) return;   // 送出途中換了分頁
+        if (run) { st.me.run.hw = d.hw; if (d.hw.reports && d.hw.reports[0]) (st.me.run.pains = st.me.run.pains || []).unshift(d.hw.reports[0]); }
+        else st.me.hw = d.hw;
+        renderHw(src); if (run && $("trend")) renderTrend();
+        $("hwMsg").className = "sub ok"; $("hwMsg").textContent = "回報送出了，" + who + "會看到。";
       } catch (err) { msg.textContent = err.message; btn.disabled = false; btn.textContent = "送出回報"; }
     });
   }
-  const footHtml = () => '<p class="sub" style="opacity:.5;font-size:12px">版本 1223b</p><p class="sub" style="margin-top:28px">還沒加官方 LINE 好友？<a href="https://line.me/R/ti/p/@643qgvvt">點這裡加好友</a>，才收得到預約確認通知。</p><p class="sub"><a href="privacy.html">隱私權政策</a>：這個小網頁收集哪些資料、怎麼使用。</p>';
+  const footHtml = () => '<p class="sub" style="opacity:.5;font-size:12px">版本 1223e</p><p class="sub" style="margin-top:28px">還沒加官方 LINE 好友？<a href="https://line.me/R/ti/p/@643qgvvt">點這裡加好友</a>，才收得到預約確認通知。</p><p class="sub"><a href="privacy.html">隱私權政策</a>：這個小網頁收集哪些資料、怎麼使用。</p>';
 
   /* ---------- 分頁：我的訓練（跑班）／跟練影片／一對一預約 ---------- */
   const TABS = [["run", "我的訓練"], ["gl", "跟練影片"], ["one", "一對一預約"]];
@@ -274,7 +316,8 @@
     if (!r.st) {
       $body.innerHTML = '<p class="msg">有意思跑步訓練班的學員，先填上你的名字。教練確認後，這裡就能看到你的課表、記錄跑步、看功課。</p>' +
         '<label class="f" for="rjName">名字（跟教練平常叫你的一樣）</label><input id="rjName" class="in" maxlength="20" autocomplete="name">' +
-        '<label class="chk"><input type="checkbox" id="rjOk"> 我同意把我的跑步紀錄、功課回報、痠痛程度、看過的影片存起來，給跑班教練們追蹤我的狀況。<a href="privacy.html">隱私權政策</a></label>' +
+        '<label class="chk"><input type="checkbox" id="rjOk"> 我同意把我的跑步紀錄、功課回報、痠痛程度、看過的影片存起來，給跑班教練們追蹤我的狀況。<a href="privacy.html" target="_blank">隱私權政策</a></label>' +
+        '<p class="sub">這是跑班學員用的；只約一對一的話不用填，直接到「一對一預約」。</p>' +
         '<button class="btn" type="button" id="rjSend">送出</button><p class="sub err" id="rjMsg"></p>' + footHtml();
       $("rjSend").addEventListener("click", async () => {
         const name = $("rjName").value.trim(), msg = $("rjMsg"), btn = $("rjSend");
@@ -286,10 +329,17 @@
       });
       return;
     }
-    if (r.st === "待確認") { $body.innerHTML = '<p class="msg">已經送出了，等教練確認（名字：' + esc(r.name) + '）。</p><p class="sub">確認後重新打開這一頁，就能看到課表和紀錄。先去「跟練影片」看看吧。</p>' + footHtml(); return; }
+    if (r.st === "待確認") {
+      $body.innerHTML = '<p class="msg">已經送出了，等教練確認（名字：' + esc(r.name) + '）。</p>' +
+        '<p class="sub">教練確認後，官方 LINE 會傳訊息通知你，再打開這一頁就能看到課表和紀錄。<br>還沒加官方 LINE 好友的話，<a href="https://line.me/R/ti/p/@643qgvvt">先點這裡加好友</a>才收得到通知。</p>' +
+        '<p class="sub">名字填錯了？<button type="button" class="tlink" id="rjRedo">重新填寫</button></p>' +
+        '<button class="btn" type="button" id="goGl">先去看跟練影片</button>' + footHtml();
+      $("goGl").addEventListener("click", () => { st.tab = "gl"; showTab(); window.scrollTo(0, 0); });
+      $("rjRedo").addEventListener("click", () => { st.me.run = { st: "" }; renderRun(); });
+      return;
+    }
     if (r.st !== "已確認") { $body.innerHTML = '<p class="msg">這個 LINE 帳號沒有對應到跑班學員。</p><p class="sub">如果有誤，請在 LINE 跟教練說。</p>' + footHtml(); return; }
-    if (!st.me.hw && r.hw) st.me.hw = r.hw;
-    const hw = st.me.hw;
+    const hw = r.hw;
     $body.innerHTML =
       '<h2>我的課表</h2><div id="sched"></div>' +
       (hw && hw.cur ? '<h2>我的功課</h2><div id="hw"></div>' : '') +
@@ -300,7 +350,7 @@
       '<h2>跟練影片</h2><p class="sub">看過 ' + Object.keys(r.watched || {}).length + ' 支。<button type="button" class="tlink" id="goGl">去看跟練影片</button></p>' +
       footHtml();
     renderSched(); renderRuns(); renderTrend(); bindRunForm();
-    if (hw && hw.cur) renderHw();
+    if (hw && hw.cur) renderHw("run");
     $("goGl").addEventListener("click", () => { st.tab = "gl"; showTab(); window.scrollTo(0, 0); });
   }
   // 課表：一天一行，開頭是「月/日」的那一行會標出今天、淡化過去
@@ -313,18 +363,27 @@
   function renderSched(){
     const s = runOf().sched || {}, lines = String(s.text || "").split("\n").map(x => x.trim()).filter(Boolean), t = today();
     if (!lines.length) { $("sched").innerHTML = '<p class="sub">教練還沒排課表。</p>'; return; }
+    if (!lines.some(l => lineDate(l))) {   // 沒有日期的週菜單：「/」分隔不同天的課，整份直接顯示
+      const segs = lines.join(" / ").split(/\/(?!\s*km)/i).map(x => x.trim()).filter(Boolean);
+      $("sched").innerHTML = '<div class="wk">' +
+        segs.map((x, i) => '<div class="r"><span class="nb">' + (/^週末/.test(x) ? '週末' : (i + 1)) + '</span><span>' + esc(x.replace(/^週末\s*/, '')) + '</span></div>').join("") + '</div>' +
+        '<p class="sub">「/」分開的是不同天的課，這週自己安排哪天跑。</p>' +
+        (s.at ? '<p class="sub">' + esc(s.by) + ' 更新於 ' + esc(String(s.at).slice(0, 10)) + '</p>' : '');
+      return;
+    }
     const todays = lines.filter(l => lineDate(l) === t);
     $("sched").innerHTML = (todays.length ? '<div class="today">今天：' + todays.map(esc).join("<br>") + '</div>' : '<p class="sub">今天沒有排課。</p>') +
       '<details><summary>看完整課表</summary>' + lines.map(l => { const d = lineDate(l); return '<div class="sl' + (d && d < t ? ' past' : '') + (d === t ? ' now' : '') + '">' + esc(l) + '</div>'; }).join("") + '</details>' +
       (s.at ? '<p class="sub">' + esc(s.by) + ' 更新於 ' + esc(String(s.at).slice(0, 10)) + '</p>' : '');
   }
-  function abbrKeys(){ const a = (st.gl && st.gl.abbr) || []; return a.map(x => String(x.k).split("／")[0]).filter(Boolean); }
+  const RUN_TYPES = [["E", "E 輕鬆跑"], ["L", "L／LSD 長距離"], ["M", "M 馬拉松配速"], ["T", "T 閾值跑"], ["I", "I 間歇"], ["R", "R 快速反覆跑"], ["jog", "jog 慢跑恢復"], ["比賽", "比賽"], ["其他", "其他"]];
+  const dayStr = t => t.getFullYear() + "-" + pad2(t.getMonth() + 1) + "-" + pad2(t.getDate());
   function runFormHtml(){
-    const types = abbrKeys().length ? abbrKeys() : ["E", "L", "M", "T", "I"];
-    return '<div class="row3"><label>日期<input type="date" id="rDate" class="in" max="' + today() + '" value="' + today() + '"></label>' +
-      '<label>距離（公里）<input type="number" id="rKm" class="in" inputmode="decimal" min="0.1" max="100" step="0.01" placeholder="8"></label></div>' +
-      '<label class="f">時間</label><div class="row3"><label><input type="number" id="rH" class="in" inputmode="numeric" min="0" max="23" placeholder="0">時</label><label><input type="number" id="rM" class="in" inputmode="numeric" min="0" max="59" placeholder="45">分</label><label><input type="number" id="rS" class="in" inputmode="numeric" min="0" max="59" placeholder="0">秒</label></div>' +
-      '<label class="f" for="rType">課表類型</label><select id="rType"><option value="">（不選）</option>' + types.concat(["比賽", "其他"]).map(x => '<option>' + esc(x) + '</option>').join("") + '</select>' +
+    const min = new Date(); min.setDate(min.getDate() - 60);
+    return '<div class="row3"><label>日期<input type="date" id="rDate" class="in" min="' + dayStr(min) + '" max="' + today() + '" value="' + today() + '"></label>' +
+      '<label>距離（公里）<input type="number" id="rKm" class="in" inputmode="decimal" min="0.1" max="100" step="0.01" placeholder="例：5.5"></label></div>' +
+      '<label class="f">時間</label><div class="row3"><label><input type="number" id="rH" class="in" inputmode="numeric" min="0" max="23" placeholder="沒有免填">時</label><label><input type="number" id="rM" class="in" inputmode="numeric" min="0" max="59" placeholder="例：45">分</label><label><input type="number" id="rS" class="in" inputmode="numeric" min="0" max="59" placeholder="免填">秒</label></div>' +
+      '<label class="f" for="rType">課表類型</label><select id="rType"><option value="">（不選）</option>' + RUN_TYPES.map(x => '<option value="' + esc(x[0]) + '">' + esc(x[1]) + '</option>').join("") + '</select>' +
       '<label class="f" for="rNote">感覺如何（可以不寫）</label><textarea id="rNote" maxlength="200" placeholder="例如：最後 2 公里小腿有點緊"></textarea>' +
       '<p class="sub" id="rPace"></p><button class="btn" type="button" id="rSend">記錄這次跑步</button><p class="sub" id="rMsg"></p>';
   }
@@ -336,7 +395,8 @@
       const msg = $("rMsg"), btn = $("rSend"), km = Number($("rKm").value), sec = runSec(), d = $("rDate").value;
       msg.className = "sub err";
       if (!d) { msg.textContent = "請選日期。"; return; }
-      if (!(km > 0 && km <= 100)) { msg.textContent = "請填距離（公里）。"; return; }
+      if (!(km > 0 && km <= 100)) { msg.textContent = $("rKm").value ? "距離最多 100 公里。" : "請填距離，只要填數字，例如 5 或 5.5。"; return; }
+      if (d > today()) { msg.textContent = ERR.run_date; return; }
       if (!(sec > 0)) { msg.textContent = "請填時間。"; return; }
       btn.disabled = true; btn.textContent = "送出中…"; msg.textContent = "";
       try {
@@ -451,6 +511,7 @@
   }
 
   function renderPlans(){
+    if (!$("plans")) return;
     const d = st.me, plans = d.plans || [];
     if (!d.linked) { $("plans").innerHTML = '<p class="sub">廢廢整理好你的資料後，這裡會顯示剩餘堂數。現在可以先預約，堂數之後一併處理。</p>'; return; }
     const pend = (d.bookings || []).filter(b => b.status === "待確認").length;
@@ -464,6 +525,7 @@
   }
 
   function renderMine(){
+    if (!$("mine")) return;
     const list = st.me.bookings || [];
     const label = (s, b) => s === "待確認" ? '<span class="st st-wait">等廢廢確認</span>' : s === "已成立" ? '<span class="st st-ok">已確認</span>' : s === "已婉拒" ? '<span class="st st-no">' + (b.reason ? '沒有成立：' + esc(b.reason) + '。' : '這個時段沒辦法排，') + '請在 LINE 跟廢廢聯絡</span>' : s === "廢廢取消" ? '<span class="st st-no">已取消</span>' : s === "場地費" ? '<span class="st st-no">已取消（24 小時內取消或未到，收臨時取消費 300 元）</span>' : '<span class="st">' + esc(s) + '</span>';
     $("mine").innerHTML = list.length ? list.map(b =>
@@ -541,6 +603,7 @@
 
   let slotSeq = 0;
   async function loadSlots(){
+    if (!$("fDays")) return;
     const seq = ++slotSeq;
     st.days = []; st.date = ""; st.time = "";
     const key = st.type + "|" + st.loc + "|" + st.hours;
@@ -559,12 +622,14 @@
   }
 
   function renderDays(){
+    if (!$("fDays")) return;
     if (!st.days.length) { $("fDays").innerHTML = '<p class="sub">接下來 3 週這個地點沒有空檔，換個地點看看，或在 LINE 跟廢廢說。</p>'; return; }
     $("fDays").innerHTML = st.days.map(x => { const [, m, d] = x.date.split("-").map(Number); const w = WEEK[new Date(x.date + "T00:00:00").getDay()];
       return '<button type="button" class="chip" data-date="' + x.date + '" aria-pressed="' + (x.date === st.date) + '">' + m + '/' + d + '<small>週' + w + '</small></button>'; }).join("");
   }
 
   function renderTimes(){
+    if (!$("fDays")) return;
     const day = st.days.find(x => x.date === st.date);
     $("fTimes").innerHTML = !st.days.length ? "" : !day ? '<p class="sub">先選日期。</p>' :
       day.times.map(t => '<button type="button" class="chip" data-time="' + t + '" aria-pressed="' + (t === st.time) + '">' + t + '</button>').join("");
@@ -593,6 +658,7 @@
   document.addEventListener("click", e => { if (e.target.id === "popOk" || e.target.id === "pop") $("pop").hidden = true; });
 
   async function send(){
+    const $ = id => document.getElementById(id) || { value: "", innerHTML: "", textContent: "", focus(){}, checked: false };   // 送出途中換了分頁也不出錯
     if (st.busy || !st.date || !st.time) return;
     const note = $("fNote").value.trim(), addr = st.loc === "到府" ? $("fAddr").value.trim() : "";
     if (st.loc === "到府" && !addr) { $("fMsg").innerHTML = '<span class="err">' + ERR.need_address + '</span>'; $("fAddr").focus(); return; }
@@ -665,6 +731,7 @@
 
   // 送出時網路斷掉、不確定有沒有送到：網路恢復或切回畫面時再查一次
   async function recheckPending(d){
+    const $ = id => document.getElementById(id) || { value: "", innerHTML: "", textContent: "" };
     const w = st.pendingWant; if (!w || !d || !d.ok) return;
     st.pendingWant = null;
     const hit = (d.bookings || []).some(b => b.date === w.date && b.time === w.time && (b.status === "待確認" || b.status === "已成立"));
@@ -685,6 +752,12 @@
       const d = await api("me");
       if (!d || !d.ok || st.busy) return;
       await recheckPending(d);
+      if (st.tab !== "one") {   // 我的訓練／跟練影片：正在填的表單不要被清掉，狀態變了才重畫
+        const runSt = x => (x && x.run && x.run.st) || "";
+        const typing = ["rKm", "rH", "rM", "rS", "rNote", "hwNote", "rjName"].some(id => $(id) && $(id).value) || document.querySelector(".hwDone:checked, #hwPain [aria-pressed=true]");
+        if (runSt(d) !== runSt(st.me) || (!typing && st.tab === "run")) { render(d); return; }
+        st.me = d; return;
+      }
       if (d.status !== st.me.status || d.linked !== st.me.linked || d.yy !== st.me.yy || !$("fSend")) { render(d); return; }
       st.me = d;
       if (d.all) { st.all = d.all; st.allAt = Date.now(); }
