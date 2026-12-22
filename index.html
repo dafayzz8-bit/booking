@@ -449,7 +449,7 @@
       } catch (err) { msg.textContent = err.message; btn.disabled = false; btn.textContent = "送出回報"; }
     });
   }
-  const footHtml = () => '<p class="sub" style="opacity:.5;font-size:12px">版本 1223m</p><p class="sub" style="margin-top:28px">還沒加官方 LINE 好友？<a href="https://line.me/R/ti/p/@643qgvvt">點這裡加好友</a>，才收得到預約確認通知。</p><p class="sub"><a href="privacy.html">隱私權政策</a>：這個小網頁收集哪些資料、怎麼使用。</p>';
+  const footHtml = () => '<p class="sub" style="opacity:.5;font-size:12px">版本 1223r</p><p class="sub" style="margin-top:28px">還沒加官方 LINE 好友？<a href="https://line.me/R/ti/p/@643qgvvt">點這裡加好友</a>，才收得到預約確認通知。</p><p class="sub"><a href="privacy.html">隱私權政策</a>：這個小網頁收集哪些資料、怎麼使用。</p>';
 
   /* ---------- 分頁：我的訓練（跑班）／跟練影片／一對一預約 ---------- */
   const TABS = [["run", "我的訓練"], ["gl", "跟練影片"], ["one", "一對一預約"]];
@@ -486,9 +486,9 @@
       let pick = null, seq = 0, timer = null;
       const showPick = (list, q) => {
         const box = $("rjPick"); if (!box) return;
-        if (pick) { box.innerHTML = '<p class="sub ok" style="margin:6px 0 0">已選：' + esc(pick.name) + '</p>'; return; }
+        if (pick) { box.innerHTML = '<p class="sub ok" style="margin:6px 0 0">已選：' + esc(pick.name) + (pick.cls ? '（' + esc(pick.cls) + '）' : '') + '</p>'; return; }
         if (!q) { box.innerHTML = ''; return; }
-        box.innerHTML = list && list.length ? '<p class="sub" style="margin:6px 0 4px">點你的名字：</p><div class="seg" style="flex-wrap:wrap">' + list.map(x => '<button type="button" data-n="' + esc(x.id) + '" data-name="' + esc(x.name) + '" aria-pressed="false">' + esc(x.name) + '</button>').join("") + '</div>'
+        box.innerHTML = list && list.length ? '<p class="sub" style="margin:6px 0 4px">點你的名字：</p><div class="seg" style="flex-wrap:wrap">' + list.map(x => '<button type="button" data-n="' + esc(x.id) + '" data-name="' + esc(x.name) + '" data-cls="' + esc(x.cls || "") + '" aria-pressed="false">' + esc(x.name) + '</button>').join("") + '</div>'
           : '<p class="sub" style="margin:6px 0 0">' + (list ? "名單上沒找到這個名字。沒關係，確認名字沒打錯後直接送出，教練會幫你對上。" : "找名字中…") + '</p>';
       };
       const look = () => {
@@ -497,8 +497,10 @@
         showPick(null, q);
         api("rnames", { q }).then(d => { if (my === seq && !pick) showPick(d.ok ? d.list || [] : [], q); }).catch(() => { if (my === seq && !pick) showPick([], q); });
       };
-      $("rjName").addEventListener("input", () => { pick = null; clearTimeout(timer); timer = setTimeout(look, 400); });
-      $("rjPick").addEventListener("click", e => { const b = e.target.closest("[data-n]"); if (!b) return; pick = { id: b.dataset.n, name: b.dataset.name }; seq++; $("rjName").value = pick.name; showPick(null, pick.name); });
+      // 教練已經幫這個名字分好班：不用再選班
+      const syncCls = () => { const hide = !!(pick && pick.cls), el = $("rjCls"); if (!el) return; el.style.display = hide ? "none" : ""; if (el.previousElementSibling) el.previousElementSibling.style.display = hide ? "none" : ""; if (hide) cls = pick.cls; };
+      $("rjName").addEventListener("input", () => { pick = null; syncCls(); clearTimeout(timer); timer = setTimeout(look, 400); });
+      $("rjPick").addEventListener("click", e => { const b = e.target.closest("[data-n]"); if (!b) return; pick = { id: b.dataset.n, name: b.dataset.name, cls: b.dataset.cls || "" }; seq++; $("rjName").value = pick.name; showPick(null, pick.name); syncCls(); });
       if ($("rjName").value.trim()) look();
       $("rjSend").addEventListener("click", async () => {
         const name = $("rjName").value.trim(), msg = $("rjMsg"), btn = $("rjSend");
