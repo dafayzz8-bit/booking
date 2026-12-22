@@ -159,7 +159,7 @@
     renderPlans(); bindMine(); bindForm(); bindId(); loadSlots();
   }
   function bindMine(){ if (!$("mine")) return; renderMine(); $("mine").addEventListener("click", cancel); }
-  const footHtml = () => '<p class="sub" style="margin-top:28px">還沒加官方 LINE 好友？<a href="https://line.me/R/ti/p/@643qgvvt">點這裡加好友</a>，才收得到預約確認通知。</p><p class="sub"><a href="privacy.html">隱私權政策</a>：這個小網頁收集哪些資料、怎麼使用。</p>';
+  const footHtml = () => '<p class="sub" style="opacity:.5;font-size:12px">版本 1222c</p><p class="sub" style="margin-top:28px">還沒加官方 LINE 好友？<a href="https://line.me/R/ti/p/@643qgvvt">點這裡加好友</a>，才收得到預約確認通知。</p><p class="sub"><a href="privacy.html">隱私權政策</a>：這個小網頁收集哪些資料、怎麼使用。</p>';
 
   /* ---------- 身分：第一次打開時自己選，之後要改請在 LINE 跟廢廢說 ---------- */
   const idName = v => v === "有意思" ? "有意思跑步訓練班學員" : "一般學員";
@@ -258,8 +258,11 @@
   function bindForm(){
     syncForm();
     $("fChatWrap").hidden = !canChat();
+    // 記住學員有沒有勾「傳訊息」：按「許可」後小網頁會重新打開，勾選不會不見
+    try { if (canChat() && localStorage.getItem("wantChat") === "1") $("fChat").checked = true; } catch (e) {}
     // 勾選「傳訊息」時，先確認學員已經同意 LINE 的「傳送訊息」權限；還沒同意就叫出 LINE 的授權畫面（同意後小網頁會重新打開）
     $("fChat").addEventListener("change", async e => {
+      try { localStorage.setItem("wantChat", e.target.checked ? "1" : "0"); } catch (err) {}
       if (!e.target.checked || !liff.permission) return;
       try {
         const p = await liff.permission.query("chat_message.write");
