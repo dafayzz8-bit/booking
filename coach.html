@@ -497,7 +497,7 @@
   const isMenuLine = l => !isRace(l) && ((/\d/.test(l) && /(k\b|km|公里|['’′]|分|jog|lsd|wu|cd|st\b|@|×|跑|走)/i.test(l)) || /\s\/\s/.test(l) || /^(全休|休息|停跑|停練|課程日|rest|off)/i.test(l));
   const cleanName = s => s.replace(/^[^\p{L}\p{N}]+/u, "").replace(/[\s:：]+$/, "").trim();
   // 週菜單寫法不一（斜線前後有沒有空格都有）：統一成「 / 」分開不同天，配速裡的 /KM 不切
-  const canonMenu = t => { const ls = String(t || "").split("\n").map(x => x.trim()).filter(Boolean); return ls.some(l => /^\d{1,2}\/\d{1,2}/.test(l)) ? ls.join("\n") : ls.join(" ").split(/\/(?!\s*km)/i).map(x => x.replace(/\s+/g, " ").trim()).filter(Boolean).join(" / "); };
+  const canonMenu = t => { const ls = String(t || "").replace(/\r\n?|[\u2028\u2029\u0085\u000b\u000c]/g, "\n").split("\n").map(x => x.trim()).filter(Boolean); return ls.some(l => /^\d{1,2}\/\d{1,2}/.test(l)) ? ls.join("\n") : ls.join(" ").split(/\/(?!\s*km)/i).map(x => x.replace(/\s+/g, " ").trim()).filter(Boolean).join(" / "); };
   // 一行名字 →［{ name, memo }］：「、」分開多位；「｜」後面、或名字後面空一格的中文（賽後恢復週）是備註
   function namesOf(label){
     const cut = label.split(/[｜|]/), tail = cleanName(cut.slice(1).join(" ")), out = [];
@@ -511,9 +511,10 @@
   }
   /* 一行一行看。「-」開頭＝訓練週期；有「馬拉松／（半馬）…」的＝目標賽事；⚠️ 開頭＝上一位的備註；
      其他不是菜單的行＝名字（可以連續好幾行）；菜單可以接著寫第二行。 */
+  const nl = t => String(t || "").replace(/\r\n?|[\u2028\u2029\u0085\u000b\u000c]/g, "\n");
   function parseBulk(text){
     const out = []; let labels = [], cur = null, race = "", phase = "";
-    String(text || "").split("\n").map(x => x.trim()).filter(Boolean).forEach(l => {
+    nl(text).split("\n").map(x => x.trim()).filter(Boolean).forEach(l => {
       if (/^[⚠※＊*]/.test(l)) { const last = out[out.length - 1]; if (last && !labels.length) last.memo = [last.memo, cleanName(l)].filter(Boolean).join("；"); cur = null; return; }
       if (/^[-－—–]/.test(l) && !isMenuLine(l)) { phase = cleanName(l); race = ""; labels = []; cur = null; return; }
       const m = /^([^\d:：]{1,14})[:：]\s*(.+)$/.exec(l);
@@ -559,7 +560,7 @@
       const hold = B.rows.filter(r => !r.key && !r.skip).length, dupHold = B.rows.filter(r => !r.key && !r.skip && holdN[normName(r.name)] > 1).length;
       const n = B.rows.filter(r => r.key).length + hold, bad = B.rows.filter(r => r.key && used[r.key] > 1).length + dupHold, miss = 0;
       const left = ok.filter(s => !used[s.key]);
-      h += '<h2>預覽：讀到 ' + B.rows.length + ' 位</h2>' + (B.rows.length ? '' : '<p class="sub err">沒有讀到任何「名字＋菜單」。請確認每位學員的名字自己一行，下一行是菜單。</p>') +
+      h += '<h2>預覽：讀到 ' + B.rows.length + ' 位</h2>' + (B.rows.length ? '' : '<p class="sub err">沒有讀到任何「名字＋菜單」（貼上的內容共 ' + B.text.length + ' 個字、' + nl(B.text).split("\n").length + ' 行）。請確認每位學員的名字自己一行，下一行是菜單。</p>') +
         B.rows.map((r, i) => '<div class="note brow' + ((r.key && used[r.key] > 1) || (!r.key && !r.skip && holdN[normName(r.name)] > 1) ? ' miss' : '') + '" data-i="' + i + '">' + (r.group ? '<div class="sub" style="margin:0">' + esc(r.group) + '</div>' : '') +
           '<div class="bh"><b>' + esc(r.name) + '</b><span>→</span><select class="bsel"><option value=""' + (!r.key && !r.skip ? " selected" : "") + '>還沒加入：先存著</option><option value="_skip"' + (r.skip ? " selected" : "") + '>跳過，不發</option>' +
           ok.map(s => '<option value="' + esc(s.key) + '"' + (s.key === r.key ? " selected" : "") + '>' + esc(s.name || s.line) + (s.cls ? "（" + esc(s.cls) + "）" : "") + '</option>').join("") + '</select></div>' +
@@ -575,6 +576,7 @@
     $("bTxt").oninput = e => { B.text = e.target.value; };
     $("bWk").onclick = e => { const b = e.target.closest("[data-w]"); if (!b) return; B.week = b.dataset.w; drawBulk(); };
     $("bPrev").onclick = () => {
+      B.text = $("bTxt").value;
       B.rows = parseBulk(B.text).map(r => Object.assign(r, matchName(r.name), { skip: false }));
       drawBulk(); if (B.rows.length) $("bSend").scrollIntoView({ block: "nearest" });
     };
@@ -601,7 +603,7 @@
     if (!d.ok) throw new Error(errText(d));   // 交給 loadHomeSafe 顯示「再試一次」
     st.home = d;
     if (st.mode == null) { try { st.mode = sessionStorage.getItem("cmode") || "run"; } catch (e) { st.mode = "run"; } }
-    $("app").innerHTML = '<div class="pendtop" id="pendTop"></div><div style="padding:10px 20px 0"><button type="button" class="btn sm" id="bulkGo">整批貼菜單</button></div>' + (st.glFail ? '<p class="sub err" style="padding:0 20px">跟練影片清單沒有讀到，派功課時找不到跟練影片；重新整理這一頁再試。</p>' : '') + '<div class="seg" id="clsF" style="padding:4px 20px 0;margin:8px 0 2px"></div><div style="padding:0 20px;max-width:320px"><input class="in" id="flt" placeholder="找學員（名字或 LINE 名稱）" style="margin:6px 0 4px"></div><div class="mobsel"><select id="mSel"></select></div><div class="wrap"><nav class="list" id="list"></nav><main class="main" id="main"></main></div>';
+    $("app").innerHTML = '<div class="pendtop" id="pendTop"></div><div style="padding:10px 20px 0"><button type="button" class="btn sm" id="bulkGo">整批貼菜單</button><span class="sub" style="opacity:.55;font-size:12px;margin-left:10px">版本 1223n</span></div>' + (st.glFail ? '<p class="sub err" style="padding:0 20px">跟練影片清單沒有讀到，派功課時找不到跟練影片；重新整理這一頁再試。</p>' : '') + '<div class="seg" id="clsF" style="padding:4px 20px 0;margin:8px 0 2px"></div><div style="padding:0 20px;max-width:320px"><input class="in" id="flt" placeholder="找學員（名字或 LINE 名稱）" style="margin:6px 0 4px"></div><div class="mobsel"><select id="mSel"></select></div><div class="wrap"><nav class="list" id="list"></nav><main class="main" id="main"></main></div>';
     $("flt").value = st.filter;
     $("bulkGo").onclick = openBulk;
     $("clsF").onclick = e => { const b = e.target.closest("[data-c]"); if (!b) return; st.cls = b.dataset.c; drawList(); };
