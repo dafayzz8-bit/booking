@@ -160,7 +160,7 @@
     renderPlans(); bindMine(); bindForm(); bindId(); loadSlots();
   }
   function bindMine(){ if (!$("mine")) return; renderMine(); $("mine").addEventListener("click", cancel); }
-  const footHtml = () => '<p class="sub" style="opacity:.5;font-size:12px">版本 1222d</p><p class="sub" style="margin-top:28px">還沒加官方 LINE 好友？<a href="https://line.me/R/ti/p/@643qgvvt">點這裡加好友</a>，才收得到預約確認通知。</p><p class="sub"><a href="privacy.html">隱私權政策</a>：這個小網頁收集哪些資料、怎麼使用。</p>';
+  const footHtml = () => '<p class="sub" style="opacity:.5;font-size:12px">版本 1222e</p><p class="sub" style="margin-top:28px">還沒加官方 LINE 好友？<a href="https://line.me/R/ti/p/@643qgvvt">點這裡加好友</a>，才收得到預約確認通知。</p><p class="sub"><a href="privacy.html">隱私權政策</a>：這個小網頁收集哪些資料、怎麼使用。</p>';
 
   /* ---------- 身分：第一次打開時自己選，之後要改請在 LINE 跟廢廢說 ---------- */
   const idName = v => v === "有意思" ? "有意思跑步訓練班學員" : "一般學員";
@@ -244,16 +244,15 @@
   const canChat = () => { try { return liff.isInClient() && ["utou", "room", "group"].includes((liff.getContext() || {}).type); } catch (e) { return false; } };
   async function chat(text){
     if (!$("fChat") || !$("fChat").checked) return "";
-    const ctx = (() => { try { const c = liff.getContext() || {}; return (c.type || "none") + "/" + (liff.isInClient() ? "in" : "out"); } catch (e) { return "?"; } })();   // 暫時顯示，查出原因後拿掉
-    if (!canChat()) return "（LINE 訊息沒傳出去：要從 LINE 聊天室裡打開小網頁才能傳［" + ctx + "］）";
+    if (!canChat()) return "（LINE 訊息沒傳出去：要從 LINE 聊天室裡打開小網頁才能傳）";
     try {
       if (liff.permission) { const p = await liff.permission.query("chat_message.write"); if (p && p.state === "prompt") return "（LINE 訊息沒傳出去：還沒允許小網頁傳訊息。下次勾選時，LINE 會跳出畫面，按「許可」就好）"; }
-      await liff.sendMessages([{ type: "text", text }]); return "（已用你的 LINE 傳一則訊息到聊天室［" + ctx + "］）";
+      await liff.sendMessages([{ type: "text", text }]); return "（已用你的 LINE 傳一則訊息到聊天室）";
     }
     catch (e) {   // 傳不出去不影響預約，但要讓學員知道
       console.error("sendMessages", e);
       const c = String((e && [e.code, e.message].filter(Boolean).join(" ")) || "");
-      return /403|permission|scope|FORBIDDEN/i.test(c) ? "（LINE 訊息沒傳出去：需要重新授權，請關掉小網頁再打開一次，畫面出現時按「許可」）" : "（LINE 訊息沒傳出去，預約已經送出，不影響）［" + (c.slice(0, 80) || "未知") + "］";   // 暫時顯示錯誤代碼，查出原因後拿掉
+      return /403|permission|scope|FORBIDDEN/i.test(c) ? "（LINE 訊息沒傳出去：需要重新授權，請關掉小網頁再打開一次，畫面出現時按「許可」）" : "（LINE 訊息沒傳出去，預約已經送出，不影響）";
     }
   }
   function bindForm(){
