@@ -610,7 +610,7 @@
     if (!d.ok) throw new Error(errText(d));   // 交給 loadHomeSafe 顯示「再試一次」
     st.home = d;
     if (st.mode == null) { try { st.mode = sessionStorage.getItem("cmode") || "run"; } catch (e) { st.mode = "run"; } }
-    $("app").innerHTML = '<div class="pendtop" id="pendTop"></div><div style="padding:10px 20px 0"><button type="button" class="btn sm" id="bulkGo">整批貼菜單</button><span class="sub" style="opacity:.55;font-size:12px;margin-left:10px">版本 1223r</span></div>' + (st.glFail ? '<p class="sub err" style="padding:0 20px">跟練影片清單沒有讀到，派功課時找不到跟練影片；重新整理這一頁再試。</p>' : '') + '<div class="seg" id="clsF" style="padding:4px 20px 0;margin:8px 0 2px"></div><div style="padding:0 20px;max-width:320px"><input class="in" id="flt" placeholder="找學員（名字或 LINE 名稱）" style="margin:6px 0 4px"></div><div class="mobsel"><select id="mSel"></select></div><div class="wrap"><nav class="list" id="list"></nav><main class="main" id="main"></main></div>';
+    $("app").innerHTML = '<div class="pendtop" id="pendTop"></div><div style="padding:10px 20px 0"><button type="button" class="btn sm" id="bulkGo">整批貼菜單</button><span class="sub" style="opacity:.55;font-size:12px;margin-left:10px">版本 1223s</span></div>' + (st.glFail ? '<p class="sub err" style="padding:0 20px">跟練影片清單沒有讀到，派功課時找不到跟練影片；重新整理這一頁再試。</p>' : '') + '<div class="seg" id="clsF" style="padding:4px 20px 0;margin:8px 0 2px"></div><div style="padding:0 20px;max-width:320px"><input class="in" id="flt" placeholder="找學員（名字或 LINE 名稱）" style="margin:6px 0 4px"></div><div class="mobsel"><select id="mSel"></select></div><div class="wrap"><nav class="list" id="list"></nav><main class="main" id="main"></main></div>';
     $("flt").value = st.filter;
     $("bulkGo").onclick = openBulk;
     $("clsF").onclick = e => { const b = e.target.closest("[data-c]"); if (!b) return; st.cls = b.dataset.c; drawList(); };
@@ -619,13 +619,15 @@
     drawList();
     showMode();
     const keep = d.students.find(s => s.key === st.cur);
-    if (keep) openStu(keep.key); else $("main").innerHTML = '<p class="sub">' + (d.students.length ? '選一位學員。' : '還沒有跑班學員。學員在學員頁填名字後，會出現在這裡等你確認。') + '</p>';
+    if (keep) openStu(keep.key); else $("main").innerHTML = '<p class="sub">' + (d.students.length || (d.roster || []).length ? '選一位學員。' : '還沒有跑班學員。學員在學員頁填名字後，會出現在這裡等你確認。') + '</p>';
   }
-  const order = s => (s.st === "待確認" ? "0" : s.st === "已確認" ? "1" : "2") + (s.lastRep ? s.lastRep.at : s.lastRun || "");
+  const order = s => (s.st === "待確認" ? "0" : s.st === "已確認" ? "1" : s.rost ? "2" : "3") + (s.lastRep ? s.lastRep.at : s.lastRun || "");
   // 班別篩選：""＝全部、"_none"＝還沒分班
-  const inCls = () => st.home.students.filter(s => !st.cls || (st.cls === "_none" ? !s.cls : s.cls === st.cls));
+  // 菜單名單上還沒用 LINE 加入的人也算學員：一起列出、一起算人數
+  const allStu = () => st.home.students.concat((st.home.roster || []).map(x => ({ key: x.id, name: x.name, line: "", st: "未加入", cls: x.cls || "", sched: !!x.sched, next: !!x.next, rost: true })));
+  const inCls = () => allStu().filter(s => !st.cls || (st.cls === "_none" ? !s.cls : s.cls === st.cls));
   function drawCls(){
-    const all = st.home.students, cl = st.home.classes || [], none = all.filter(s => !s.cls).length;
+    const all = allStu(), cl = st.home.classes || [], none = all.filter(s => !s.cls).length;
     if (st.cls && st.cls !== "_none" && cl.indexOf(st.cls) < 0) st.cls = "";
     const btn = (c, label, n) => '<button data-c="' + esc(c) + '" aria-pressed="' + (st.cls === c) + '">' + esc(label) + ' ' + n + '</button>';
     $("clsF").innerHTML = btn("", "全部", all.length) + cl.map(c => btn(c, c, all.filter(s => s.cls === c).length)).join("") + (none ? btn("_none", "未分班", none) : "");
@@ -637,6 +639,7 @@
   }
   function meta(s){
     const c = !st.cls && s.cls ? esc(s.cls) + '・' : '';
+    if (s.rost) return c + '還沒用 LINE 加入・' + (s.sched ? '這週菜單已存好' : '這週沒菜單');
     if (s.st !== "已確認") return c + (s.st === "待確認" ? '<span class="warn">等你確認</span>・' + (s.nid ? "選了菜單名單上的名字・" : "") + 'LINE：' + esc(s.line) : '已設為不通過');
     return c + [s.km7 ? '7 天 ' + s.km7 + ' 公里' : '7 天沒跑', s.lastRep && s.lastRep.pain != null ? '痠痛 ' + s.lastRep.pain : '', s.sched ? '菜單 ' + (s.menu || [0, 0])[0] + '/' + (s.menu || [0, 0])[1] : '這週沒菜單'].filter(Boolean).join("・");
   }
@@ -649,19 +652,20 @@
     const pend = inCls().filter(s => s.st === "待確認").length;
     $("list").innerHTML =
       (pend ? '<p class="sub warn">' + pend + ' 位等你確認</p>' : '') +
-      ((st.home.roster || []).length ? '<details class="sub" style="margin:6px 0"><summary>菜單名單上還有 ' + st.home.roster.length + ' 位還沒用 LINE 加入</summary>' + esc(st.home.roster.map(x => x.name + (x.cls ? "（" + x.cls.replace(/班$/, "") + "）" : "")).join("、")) + '</details>' : '') +
+      ((st.home.roster || []).length ? '<p class="sub" style="margin:6px 0">其中 ' + inCls().filter(s => s.rost).length + ' 位還沒用 LINE 加入（菜單先存著，加入並確認後就看得到）</p>' : '') +
       sorted().map(s => '<button class="stu" data-k="' + esc(s.key) + '" aria-current="' + (s.key === st.cur) + '"><div class="nm">' + esc(s.name || s.line) + '</div><div class="meta">' + meta(s) + '</div></button>').join("");
-    $("mSel").innerHTML = '<option value="">選學員（' + inCls().length + ' 位）</option>' + sorted().map(s => '<option value="' + esc(s.key) + '"' + (s.key === st.cur ? ' selected' : '') + '>' + esc((s.st === "待確認" ? "【待確認】" : s.st === "不通過" ? "【不通過】" : "") + (s.name || s.line) + (s.st === "已確認" ? "（" + meta(s).replace(/<[^>]+>/g, "") + "）" : "")) + '</option>').join("");
+    $("mSel").innerHTML = '<option value="">選學員（' + inCls().length + ' 位）</option>' + sorted().map(s => '<option value="' + esc(s.key) + '"' + (s.key === st.cur ? ' selected' : '') + '>' + esc((s.st === "待確認" ? "【待確認】" : s.st === "不通過" ? "【不通過】" : s.rost ? "【未加入】" : "") + (s.name || s.line) + (s.st === "已確認" ? "（" + meta(s).replace(/<[^>]+>/g, "") + "）" : "")) + '</option>').join("");
     $("list").onclick = e => { const b = e.target.closest("[data-k]"); if (b) openStu(b.dataset.k); };
     $("mSel").onchange = e => { if (e.target.value) openStu(e.target.value); };
   }
-  const stuOf = k => st.home.students.find(s => s.key === k);
+  const stuOf = k => allStu().find(s => s.key === k);
 
   /* ---------- 單一學員 ---------- */
   async function openStu(key){
     if (st.cur !== key) { st.draft = []; st.noteKind = ""; }   // 換學員：筆記種類要重新選
     st.cur = key; st.det = null; drawList();
     const s = stuOf(key);
+    if (s.rost) { $("main").innerHTML = '<h2>' + esc(s.name) + '</h2><p class="sub">' + (s.cls ? esc(s.cls) + '・' : '') + '還沒用 LINE 加入。</p><p class="sub">' + (s.sched ? '這週的菜單已經存好' : '這週還沒有菜單') + (s.next ? '，下週的也存好了' : '') + '。他在學員頁搜尋並選自己的名字、你按確認之後，就會看到菜單，也才能打勾和記錄。</p><p class="sub">要改他的菜單或班別：用上面的「整批貼菜單」再貼一次他的那一段。</p>'; return; }
     if (s.st !== "已確認") { renderConfirm(s); return; }
     $("main").innerHTML = '<p class="sub">讀取中…</p>';
     try { const d = await api("cstu", { key }); if (!d.ok) throw new Error(errText(d)); if (st.cur !== key) return; st.det = d; }
