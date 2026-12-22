@@ -57,6 +57,8 @@
   .pop .when { font-size: 17px; font-weight: 600; }
   .pop .what { font-size: 15px; color: var(--sub); margin-top: 2px; }
   .pop .next { font-size: 15px; line-height: 1.7; margin: 16px 0 0; }
+  .pop .friend { display: block; margin-top: 16px; padding: 12px 14px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); font-size: 15px; font-weight: 600; line-height: 1.5; text-decoration: none; text-align: center; }
+  .pop .friend[hidden] { display: none; }
   .pop .btn { margin-top: 20px; }
 </style>
 </head>
@@ -71,6 +73,7 @@
       <div class="when" id="popWhen"></div>
       <div class="what" id="popWhat"></div>
       <p class="next" id="popNext"></p>
+      <a class="friend" id="popFriend" href="https://line.me/R/ti/p/@643qgvvt">還沒加官方 LINE「有意思跑步訓練班」好友嗎？<br>點這裡加好友，廢廢確認或婉拒時才收得到通知</a>
       <button class="btn" type="button" id="popOk">知道了</button>
     </div>
   </div>
@@ -160,7 +163,7 @@
     renderPlans(); bindMine(); bindForm(); bindId(); loadSlots();
   }
   function bindMine(){ if (!$("mine")) return; renderMine(); $("mine").addEventListener("click", cancel); }
-  const footHtml = () => '<p class="sub" style="opacity:.5;font-size:12px">版本 1222e</p><p class="sub" style="margin-top:28px">還沒加官方 LINE 好友？<a href="https://line.me/R/ti/p/@643qgvvt">點這裡加好友</a>，才收得到預約確認通知。</p><p class="sub"><a href="privacy.html">隱私權政策</a>：這個小網頁收集哪些資料、怎麼使用。</p>';
+  const footHtml = () => '<p class="sub" style="opacity:.5;font-size:12px">版本 1222f</p><p class="sub" style="margin-top:28px">還沒加官方 LINE 好友？<a href="https://line.me/R/ti/p/@643qgvvt">點這裡加好友</a>，才收得到預約確認通知。</p><p class="sub"><a href="privacy.html">隱私權政策</a>：這個小網頁收集哪些資料、怎麼使用。</p>';
 
   /* ---------- 身分：第一次打開時自己選，之後要改請在 LINE 跟廢廢說 ---------- */
   const idName = v => v === "有意思" ? "有意思跑步訓練班學員" : "一般學員";
@@ -325,6 +328,8 @@
     $("popWhen").textContent = dLabel(w.date) + " " + w.time + "–" + endOf(w.time, w.hours);
     $("popWhat").textContent = typeName(w.type) + "・" + w.loc;
     $("popNext").textContent = "廢廢確認後預約才會成立，可以在上方「我的預約」看到狀態。" + (extra || "");
+    $("popFriend").hidden = false;   // 預設顯示加好友；查得到已經是好友才收起來
+    try { if (liff.getFriendship) liff.getFriendship().then(f => { if (f && f.friendFlag) $("popFriend").hidden = true; }).catch(() => {}); } catch (e) {}
     $("pop").hidden = false;
     $("popOk").focus();
   }
