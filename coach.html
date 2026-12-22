@@ -551,7 +551,8 @@
     const B = st.bulk, wk = st.home.week, ok = st.home.students.filter(s => s.st === "已確認");
     let h = '<h2 style="margin-top:8px">整批貼菜單</h2><p class="sub">把整份週菜單貼上來（目標賽事、學員名字、下一行是他的菜單），系統照名字分給每位學員；還沒用 LINE 加入的人會自動加進名單，菜單先存著。按「預覽」先看對得對不對，確認後才會發出去。</p>' +
       '<div class="seg" id="bWk">' + [[wk, "這週 " + wkLabel(wk)], [addDay(wk, 7), "下週 " + wkLabel(addDay(wk, 7))]].map(x => '<button type="button" data-w="' + x[0] + '" aria-pressed="' + (B.week === x[0]) + '">' + x[1] + '</button>').join("") + '</div>' +
-      '<textarea id="bTxt" style="min-height:220px;margin-top:8px" placeholder="例如：&#10;🦌名古屋女子馬拉松（全馬）&#10;小美&#10;8K jog / 10&#39; WU 3×3K @7:20/KM R2&#39; jog 10&#39; CD / 週末 16K LSD +6ST&#10;&#10;🐇基礎期&#10;阿德、小華&#10;5K jog +4ST / 週末 50’ LSD">' + esc(B.text) + '</textarea>' +
+      '<textarea id="bTxt" style="min-height:220px;margin-top:8px" placeholder="在這裡長按 → 貼上整份週菜單">' + esc(B.text) + '</textarea>' +
+      '<details class="sub" style="margin:6px 0"><summary>看格式範例</summary><div style="white-space:pre-line">🦌名古屋女子馬拉松（全馬）\n小美\n8K jog / 10&#39; WU 3×3K @7:20/KM R2&#39; jog 10&#39; CD / 週末 16K LSD +6ST\n\n🐇基礎期\n阿德、小華\n5K jog +4ST / 週末 50’ LSD</div></details>' +
       '<button class="btn" id="bPrev">預覽</button><p class="sub" id="bMsg"></p>';
     if (B.rows) {
       const used = {}; B.rows.forEach(r => { if (r.key) used[r.key] = (used[r.key] || 0) + 1; });
@@ -560,7 +561,7 @@
       const hold = B.rows.filter(r => !r.key && !r.skip).length, dupHold = B.rows.filter(r => !r.key && !r.skip && holdN[normName(r.name)] > 1).length;
       const n = B.rows.filter(r => r.key).length + hold, bad = B.rows.filter(r => r.key && used[r.key] > 1).length + dupHold, miss = 0;
       const left = ok.filter(s => !used[s.key]);
-      h += '<h2>預覽：讀到 ' + B.rows.length + ' 位</h2>' + (B.rows.length ? '' : '<p class="sub err">沒有讀到任何「名字＋菜單」（貼上的內容共 ' + B.text.length + ' 個字、' + nl(B.text).split("\n").length + ' 行）。請確認每位學員的名字自己一行，下一行是菜單。</p>') +
+      h += '<h2>預覽：讀到 ' + B.rows.length + ' 位</h2>' + (B.rows.length ? '' : (B.text.trim() ? '<p class="sub err">沒有讀到任何「名字＋菜單」（貼上的內容共 ' + B.text.length + ' 個字、' + nl(B.text).split("\n").length + ' 行）。請確認每位學員的名字自己一行，下一行是菜單。</p>' : '<p class="sub err">上面的框框還是空的。請先在框框裡長按 → 貼上整份週菜單，再按「預覽」。</p>')) +
         B.rows.map((r, i) => '<div class="note brow' + ((r.key && used[r.key] > 1) || (!r.key && !r.skip && holdN[normName(r.name)] > 1) ? ' miss' : '') + '" data-i="' + i + '">' + (r.group ? '<div class="sub" style="margin:0">' + esc(r.group) + '</div>' : '') +
           '<div class="bh"><b>' + esc(r.name) + '</b><span>→</span><select class="bsel"><option value=""' + (!r.key && !r.skip ? " selected" : "") + '>還沒加入：先存著</option><option value="_skip"' + (r.skip ? " selected" : "") + '>跳過，不發</option>' +
           ok.map(s => '<option value="' + esc(s.key) + '"' + (s.key === r.key ? " selected" : "") + '>' + esc(s.name || s.line) + (s.cls ? "（" + esc(s.cls) + "）" : "") + '</option>').join("") + '</select></div>' +
@@ -577,6 +578,7 @@
     $("bWk").onclick = e => { const b = e.target.closest("[data-w]"); if (!b) return; B.week = b.dataset.w; drawBulk(); };
     $("bPrev").onclick = () => {
       B.text = $("bTxt").value;
+      if (!B.text.trim()) { B.rows = []; drawBulk(); $("bTxt").focus(); return; }
       B.rows = parseBulk(B.text).map(r => Object.assign(r, matchName(r.name), { skip: false }));
       drawBulk(); if (B.rows.length) $("bSend").scrollIntoView({ block: "nearest" });
     };
@@ -603,7 +605,7 @@
     if (!d.ok) throw new Error(errText(d));   // 交給 loadHomeSafe 顯示「再試一次」
     st.home = d;
     if (st.mode == null) { try { st.mode = sessionStorage.getItem("cmode") || "run"; } catch (e) { st.mode = "run"; } }
-    $("app").innerHTML = '<div class="pendtop" id="pendTop"></div><div style="padding:10px 20px 0"><button type="button" class="btn sm" id="bulkGo">整批貼菜單</button><span class="sub" style="opacity:.55;font-size:12px;margin-left:10px">版本 1223n</span></div>' + (st.glFail ? '<p class="sub err" style="padding:0 20px">跟練影片清單沒有讀到，派功課時找不到跟練影片；重新整理這一頁再試。</p>' : '') + '<div class="seg" id="clsF" style="padding:4px 20px 0;margin:8px 0 2px"></div><div style="padding:0 20px;max-width:320px"><input class="in" id="flt" placeholder="找學員（名字或 LINE 名稱）" style="margin:6px 0 4px"></div><div class="mobsel"><select id="mSel"></select></div><div class="wrap"><nav class="list" id="list"></nav><main class="main" id="main"></main></div>';
+    $("app").innerHTML = '<div class="pendtop" id="pendTop"></div><div style="padding:10px 20px 0"><button type="button" class="btn sm" id="bulkGo">整批貼菜單</button><span class="sub" style="opacity:.55;font-size:12px;margin-left:10px">版本 1223p</span></div>' + (st.glFail ? '<p class="sub err" style="padding:0 20px">跟練影片清單沒有讀到，派功課時找不到跟練影片；重新整理這一頁再試。</p>' : '') + '<div class="seg" id="clsF" style="padding:4px 20px 0;margin:8px 0 2px"></div><div style="padding:0 20px;max-width:320px"><input class="in" id="flt" placeholder="找學員（名字或 LINE 名稱）" style="margin:6px 0 4px"></div><div class="mobsel"><select id="mSel"></select></div><div class="wrap"><nav class="list" id="list"></nav><main class="main" id="main"></main></div>';
     $("flt").value = st.filter;
     $("bulkGo").onclick = openBulk;
     $("clsF").onclick = e => { const b = e.target.closest("[data-c]"); if (!b) return; st.cls = b.dataset.c; drawList(); };
