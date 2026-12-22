@@ -27,7 +27,7 @@
   .bk .grow { flex: 1; min-width: 0; }
   .st-wait { color: var(--warn); } .st-ok { color: var(--accent); } .st-no { color: var(--err); }
   label.f { display: block; font-size: 14px; color: var(--sub); margin: 18px 0 6px; }
-  select, textarea { width: 100%; font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); }
+  select, textarea, #fAddr { box-sizing: border-box; width: 100%; font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); }
   textarea { resize: vertical; min-height: 64px; }
   .seg { display: flex; gap: 8px; }
   .seg button, .chip { font: inherit; font-size: 15px; padding: 9px 14px; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; }
@@ -82,7 +82,7 @@
   const ERR = {
     taken: "這個時段剛好被約走了，請換一個時間。",
     too_many: "你已經有 6 筆等廢廢確認的預約，確認後再約新的。",
-    need_address: "到府請在備註填上地址。",
+    need_address: "到府請填上地址。",
     too_late: "離預約時段不到 24 小時，請直接在 LINE 跟廢廢說。",
     not_bound: "你的帳號狀態剛被更新，請關掉小網頁再打開一次；有問題請在 LINE 跟廢廢說。",
     slot_mine: "你在這個時段已經有一筆預約了。要改地點或項目，請先在「我的預約」取消那筆再重送。",
@@ -92,7 +92,8 @@
     bad_date: "這個日期不能預約，請重新選一次。",
     busy: "現在使用的人比較多，請再按一次。",
     not_active: "這筆預約已經取消或處理過了。",
-    too_often: "今天已經送出很多筆了，請明天再約，或直接在 LINE 跟廢廢說。"
+    too_often: "今天已經送出很多筆了，請明天再約，或直接在 LINE 跟廢廢說。",
+    expired: "LINE 登入已經過期，請關掉小網頁再打開一次。"
   };
   const $hello = document.getElementById("hello"), $body = document.getElementById("body");
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
@@ -111,8 +112,11 @@
     tries = tries == null ? (action === "me" || action === "slots" ? 2 : 1) : tries;
     const idToken = liff.getIDToken();
     if (!idToken) throw new Error("沒有拿到 LINE 登入資訊");
+    if (tokenExpired()) { const e = new Error(ERR.expired); e.expired = true; throw e; }
+    const ctl = window.AbortController ? new AbortController() : null;
+    const timer = ctl && setTimeout(() => ctl.abort(), action === "me" || action === "slots" ? 20000 : 30000);   // 網路卡住也會結束，不會一直轉
     try {
-      const res = await fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(Object.assign({ action, idToken }, extra || {})) });
+      const res = await fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(Object.assign({ action, idToken }, extra || {})), signal: ctl ? ctl.signal : undefined });
       if (!res.ok) throw new Error("伺服器回應 " + res.status);
       const text = await res.text();
       try { return JSON.parse(text); } catch (e) { throw new Error("回應格式不對：" + text.slice(0, 60)); }
@@ -120,8 +124,10 @@
       if (tries > 1) { await new Promise(r => setTimeout(r, 1200)); return api(action, extra, tries - 1); }
       console.error(action, err);
       throw new Error("網路有點慢，請再試一次。");   // 給學員看的一律是白話
-    }
+    } finally { if (timer) clearTimeout(timer); }
   }
+  // LINE 登入資訊有效期限（快到期前 1 分鐘就當作過期）
+  function tokenExpired(){ try { const t = liff.getDecodedIDToken(); return !!(t && t.exp && t.exp * 1000 - Date.now() < 60000); } catch (e) { return false; } }
   const errText = d => ERR[d && d.error] || "發生錯誤，請稍後再試。";
 
   function dLabel(date){ const [y,m,d] = date.split("-").map(Number); const w = new Date(y, m-1, d).getDay(); return m + "/" + d + "（" + WEEK[w] + "）"; }
@@ -198,23 +204,24 @@
 
   function renderMine(){
     const list = st.me.bookings || [];
-    const label = (s, b) => s === "待確認" ? '<span class="st st-wait">等廢廢確認</span>' : s === "已成立" ? '<span class="st st-ok">已確認</span>' : s === "已婉拒" ? '<span class="st st-no">' + (b.reason ? '沒有成立：' + esc(b.reason) + '。' : '這個時段沒辦法排，') + '請在 LINE 跟廢廢聯絡</span>' : s === "廢廢取消" ? '<span class="st st-no">廢廢取消了這個時段，請在 LINE 跟廢廢聯絡</span>' : s === "場地費" ? '<span class="st st-no">已取消（24 小時內取消或未到，收臨時取消費 300 元）</span>' : '<span class="st">' + esc(s) + '</span>';
+    const label = (s, b) => s === "待確認" ? '<span class="st st-wait">等廢廢確認</span>' : s === "已成立" ? '<span class="st st-ok">已確認</span>' : s === "已婉拒" ? '<span class="st st-no">' + (b.reason ? '沒有成立：' + esc(b.reason) + '。' : '這個時段沒辦法排，') + '請在 LINE 跟廢廢聯絡</span>' : s === "廢廢取消" ? '<span class="st st-no">已取消</span>' : s === "場地費" ? '<span class="st st-no">已取消（24 小時內取消或未到，收臨時取消費 300 元）</span>' : '<span class="st">' + esc(s) + '</span>';
     $("mine").innerHTML = list.length ? list.map(b =>
       '<div class="bk"><div class="grow"><div class="when">' + esc(dLabel(b.date)) + ' ' + esc(b.time) + '–' + esc(endOf(b.time, b.hours)) + '</div>' +
-      '<div class="what">' + esc(typeName(b.type)) + '・' + esc(b.loc) + '</div>' + label(b.status, b) + '</div>' +
+      '<div class="what">' + esc(typeName(b.type)) + '・' + esc(b.loc) + '</div>' + label(b.status, b) + (b.bill ? '<div class="sub">計費：' + esc(b.bill) + '</div>' : '') + '</div>' +
       (b.canCancel ? '<button class="link" type="button" data-cancel="' + esc(b.id) + '">取消</button>' : '') + '</div>').join("") +
       '<p class="sub">還在等確認的申請，隨時可以在這裡取消。已確認的預約，24 小時前可以在這裡取消；24 小時內要取消或改期，請在 LINE 跟廢廢說（會收臨時取消費 300 元，到府也一樣）。</p>'
       : '<p class="sub">還沒有預約。</p>';
   }
 
   function formHtml(){
-    return '<div class="seg" id="fType"><button type="button" data-type="恢復" aria-pressed="true">運動恢復</button><button type="button" data-type="訓練" aria-pressed="false">肌力訓練</button></div>' +
+    return '<label class="chk" id="fChatWrap" hidden><input type="checkbox" id="fChat"> 送出或取消時，同時用我的 LINE 傳一則訊息到「目前這個聊天室」（從官方 LINE 打開時，廢廢就會收到）</label>' +
+      '<div class="seg" id="fType"><button type="button" data-type="恢復" aria-pressed="true">運動恢復</button><button type="button" data-type="訓練" aria-pressed="false">肌力訓練</button></div>' +
       '<label class="f" for="fLoc">地點</label><select id="fLoc"></select>' +
       '<div id="fHoursWrap"><label class="f">時數</label><div class="seg" id="fHours"><button type="button" data-h="1" aria-pressed="true">1 小時</button><button type="button" data-h="1.5" aria-pressed="false">1.5 小時</button></div></div>' +
-      '<label class="f">日期</label><div class="days" id="fDays"><p class="sub">讀取空檔中…</p></div>' +
+      '<label class="f">日期<span class="sub" style="font-weight:400">（可以左右滑，看到 3 週後）</span></label><div class="days" id="fDays"><p class="sub">讀取空檔中…</p></div>' +
       '<label class="f">時間</label><div class="times" id="fTimes"><p class="sub">先選日期。</p></div>' +
+      '<div id="fAddrWrap" hidden><label class="f" for="fAddr">到府地址（必填）</label><input id="fAddr" maxlength="120" autocomplete="street-address" placeholder="例如：台北市大安區○○路○段○號○樓"></div>' +
       '<label class="f" for="fNote" id="fNoteLabel">備註（選填）</label><textarea id="fNote" maxlength="200" placeholder="想處理的部位、狀況，或想跟廢廢說的話"></textarea>' +
-      '<label class="chk" id="fChatWrap" hidden><input type="checkbox" id="fChat"> 同時用我的 LINE 傳一則訊息到「目前這個聊天室」（從官方 LINE 打開時，廢廢就會收到）</label>' +
       '<p class="sub" id="fExp" style="color:var(--warn)" hidden></p>' +
       '<button class="btn" type="button" id="fSend" disabled>送出預約申請</button>' +
       '<p class="sub" id="fMsg">送出後要等廢廢確認才算成立，確認後會顯示在上面的「我的預約」。' + (st.me && !st.me.linked ? '第一次預約最多先送 2 筆，廢廢確認後就可以約更多。' : '') + '</p>' + (st.me && st.me.newFull ? '<p class="sub"><span class="err">目前新學員的申請比較多，暫時無法在這裡送出，請直接在 LINE 跟廢廢約時間。</span></p>' : '');
@@ -229,8 +236,7 @@
     $("fHoursWrap").hidden = st.type === "訓練" || st.loc === "到府";
     document.querySelectorAll("#fType button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.type === st.type)));
     document.querySelectorAll("#fHours button").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.h) === st.hours)));
-    $("fNoteLabel").textContent = st.loc === "到府" ? "到府地址（必填）" : "備註（選填）";
-    $("fNote").placeholder = st.loc === "到府" ? "請填完整地址，以及想處理的部位或狀況" : "想處理的部位、狀況，或想跟廢廢說的話";
+    $("fAddrWrap").hidden = st.loc !== "到府";
   }
 
   // 只有從聊天室（官方 LINE）打開時才能代學員傳訊息；訊息會出現在打開小網頁的那個聊天室
@@ -244,7 +250,7 @@
     catch (e) {   // 傳不出去不影響預約，但要讓學員知道
       console.error("sendMessages", e);
       const c = String((e && (e.code || e.message)) || "");
-      return /403|permission|scope|FORBIDDEN/i.test(c) ? "（LINE 訊息沒傳出去：需要重新授權，請關掉小網頁再打開一次，畫面出現時按「許可」）" : "（LINE 訊息沒傳出去，預約已經送出，不影響）［" + c.slice(0, 40) + "］";
+      return /403|permission|scope|FORBIDDEN/i.test(c) ? "（LINE 訊息沒傳出去：需要重新授權，請關掉小網頁再打開一次，畫面出現時按「許可」）" : "（LINE 訊息沒傳出去，預約已經送出，不影響）";
     }
   }
   function bindForm(){
@@ -260,7 +266,7 @@
       } catch (err) { console.error("permission", err); }
     });
     $("fType").addEventListener("click", e => { const b = e.target.closest("[data-type]"); if (!b || b.dataset.type === st.type) return; st.type = b.dataset.type; syncForm(); loadSlots(); });
-    $("fLoc").addEventListener("change", () => { st.loc = $("fLoc").value; syncForm(); loadSlots(); });
+    $("fLoc").addEventListener("change", () => { const was = st.loc; st.loc = $("fLoc").value; if (was === "到府" && st.loc !== "到府") st.hours = 1; syncForm(); loadSlots(); });   // 離開到府：時數回到 1 小時
     $("fHours").addEventListener("click", e => { const b = e.target.closest("[data-h]"); if (!b || Number(b.dataset.h) === st.hours) return; st.hours = Number(b.dataset.h); syncForm(); loadSlots(); });
     $("fDays").addEventListener("click", e => { const b = e.target.closest("[data-date]"); if (!b) return; st.date = b.dataset.date; st.time = ""; renderDays(); renderTimes(); });
     $("fTimes").addEventListener("click", e => { const b = e.target.closest("[data-time]"); if (!b) return; st.time = b.dataset.time; renderTimes(); });
@@ -313,7 +319,7 @@
   function receipt(w, extra){
     $("popWhen").textContent = dLabel(w.date) + " " + w.time + "–" + endOf(w.time, w.hours);
     $("popWhat").textContent = typeName(w.type) + "・" + w.loc;
-    $("popNext").textContent = "廢廢確認後預約才會成立，可以在下方「我的預約」看到狀態。" + (extra || "");
+    $("popNext").textContent = "廢廢確認後預約才會成立，可以在上方「我的預約」看到狀態。" + (extra || "");
     $("pop").hidden = false;
     $("popOk").focus();
   }
@@ -321,9 +327,11 @@
 
   async function send(){
     if (st.busy || !st.date || !st.time) return;
-    const note = $("fNote").value.trim();
-    if (st.loc === "到府" && !note) { $("fMsg").innerHTML = '<span class="err">' + ERR.need_address + '</span>'; $("fNote").focus(); return; }
+    const note = $("fNote").value.trim(), addr = st.loc === "到府" ? $("fAddr").value.trim() : "";
+    if (st.loc === "到府" && !addr) { $("fMsg").innerHTML = '<span class="err">' + ERR.need_address + '</span>'; $("fAddr").focus(); return; }
+    if (tokenExpired()) { $("fMsg").innerHTML = '<span class="err">' + ERR.expired + '</span>'; return; }
     st.busy = true; updateSend(); $("fMsg").textContent = "送出中…";
+    const slow = setTimeout(() => { if (st.busy) $("fMsg").textContent = "網路比較慢，還在送…請先不要關掉小網頁。"; }, 8000);
     let reload = false;
     const want = { date: st.date, time: st.time, hours: st.hours, type: st.type, loc: st.loc };
     const popExtra = () => { const pend = (st.me.bookings || []).filter(b => b.status === "待確認").length; return !st.me.linked && pend >= 2 ? "第一次預約最多先送 2 筆，廢廢確認後就可以約更多。" : ""; };
@@ -332,13 +340,13 @@
       return '<span class="ok">已送出！等廢廢確認後就成立了。' + (!st.me.linked && pend >= 2 ? '第一次預約最多先送 2 筆，廢廢確認後就可以約更多。' : '要約下一堂可以繼續選。') + '</span>';
     };
     try {
-      const d = await api("book", { type: st.type, loc: st.loc, hours: st.hours, date: st.date, time: st.time, note });
+      const d = await api("book", { type: st.type, loc: st.loc, hours: st.hours, date: st.date, time: st.time, note, addr });
       if (!d.ok) { $("fMsg").innerHTML = '<span class="err">' + esc(errText(d)) + '</span>'; reload = d.error === "taken" || d.error === "bad_date"; if (reload) st.all = null; return; }
       st.me.bookings = d.bookings || []; renderMine(); renderPlans();
       if (d.all) { st.all = d.all; st.allAt = Date.now(); } else st.all = null;
       if (d.dup) { $("fNote").value = ""; $("fMsg").innerHTML = '<span class="ok">' + (d.confirmed ? '這個時段已經確認了，不用再送。' : '這個時段剛剛已經送出了，等廢廢確認就好。') + '</span>'; reload = true; return; }
       const chatErr = await chat("【預約申請】" + dLabel(want.date) + " " + want.time + "–" + endOf(want.time, st.hours) + "　" + typeName(st.type) + "・" + st.loc + "\n（已在小網頁送出，等廢廢確認）" + (st.me.code ? "\n確認碼 " + st.me.code : ""));
-      $("fNote").value = "";
+      $("fNote").value = ""; if ($("fAddr")) $("fAddr").value = "";
       $("fMsg").innerHTML = okMsg();
       receipt(want, popExtra() + (chatErr || ""));
       reload = true;
@@ -349,8 +357,9 @@
         if (m && m.ok) { st.me.bookings = m.bookings || []; renderMine(); renderPlans(); }
         if (m && m.ok && (m.bookings || []).some(b => b.date === want.date && b.time === want.time && (b.status === "待確認" || b.status === "已成立"))) { $("fNote").value = ""; $("fMsg").innerHTML = okMsg(); receipt(want, popExtra()); reload = true; }
         else $("fMsg").innerHTML = '<span class="err">網路不穩，這筆沒有送出，請再按一次。</span>';
-      } catch (e2) { $("fMsg").innerHTML = '<span class="err">網路不穩，不確定有沒有送出。請等一下再打開小網頁，看「我的預約」有沒有這筆，沒有再約一次。</span>'; }
+      } catch (e2) { st.pendingWant = Object.assign({ chatText: "【預約申請】" + dLabel(want.date) + " " + want.time + "–" + endOf(want.time, want.hours) + "　" + typeName(want.type) + "・" + want.loc + "\n（已在小網頁送出，等廢廢確認）" + (st.me.code ? "\n確認碼 " + st.me.code : "") }, want); $("fMsg").innerHTML = '<span class="err">網路不穩，不確定有沒有送出。網路恢復後會自動幫你確認，也可以看上方「我的預約」有沒有這筆。</span>'; }
     } finally {
+      clearTimeout(slow);
       st.busy = false; updateSend();
       if (reload) loadSlots();
     }
@@ -387,15 +396,28 @@
       '<p class="sub">到府是 1.5 小時。想購買方案，直接在 LINE 跟廢廢說。</p></details>';
   }
 
-  // 切回小網頁（離開超過 30 秒）：重新讀「我的預約」、堂數和空檔，已選的日期時段還在就保留
+  // 送出時網路斷掉、不確定有沒有送到：網路恢復或切回畫面時再查一次
+  async function recheckPending(d){
+    const w = st.pendingWant; if (!w || !d || !d.ok) return;
+    st.pendingWant = null;
+    const hit = (d.bookings || []).some(b => b.date === w.date && b.time === w.time && (b.status === "待確認" || b.status === "已成立"));
+    if (!$("fMsg")) return;
+    if (hit) { const ce = await chat(w.chatText); $("fNote").value = ""; if ($("fAddr")) $("fAddr").value = ""; $("fMsg").innerHTML = '<span class="ok">已送出！等廢廢確認後就成立了。</span>'; receipt(w, ce || ""); }
+    else $("fMsg").innerHTML = '<span class="err">剛剛那筆（' + esc(dLabel(w.date) + ' ' + w.time) + '）沒有送出，請再按一次。</span>';
+  }
+  window.addEventListener("online", async () => { if (!st.pendingWant || st.busy) return; try { const d = await api("me"); if (d && d.ok) { st.me.bookings = d.bookings || []; renderMine(); renderPlans(); await recheckPending(d); } } catch (e) {} });
+
+  // 切回小網頁（離開超過 30 秒，或剛剛送出不確定）：重新讀「我的預約」、堂數和空檔，已選的日期時段還在就保留
   let hiddenAt = 0;
   document.addEventListener("visibilitychange", async () => {
     if (document.hidden) { hiddenAt = Date.now(); return; }
-    if (!hiddenAt || Date.now() - hiddenAt < 30000 || !st.me || st.busy || !$("pop").hidden) return;
+    if (!hiddenAt || (Date.now() - hiddenAt < 30000 && !st.pendingWant) || !st.me || st.busy || !$("pop").hidden) return;
     hiddenAt = 0;
+    if (tokenExpired() && !st.pendingWant) { location.reload(); return; }   // 登入過期：重新打開拿新的登入資訊
     try {
       const d = await api("me");
       if (!d || !d.ok || st.busy) return;
+      await recheckPending(d);
       if (d.status !== st.me.status || d.linked !== st.me.linked || d.yy !== st.me.yy || !$("fSend")) { render(d); return; }
       st.me = d;
       if (d.all) { st.all = d.all; st.allAt = Date.now(); }
@@ -407,17 +429,21 @@
         if (!day) { st.date = ""; st.time = ""; } else if (day.times.indexOf(st.time) < 0) st.time = "";
         renderDays(); renderTimes();
       }
-    } catch (e) {}
+    } catch (e) { if (e && e.expired) location.reload(); }
   });
 
+  // LINE 元件載不下來、或一直連不上：15 秒後讓學員可以再試一次
+  const watchdog = setTimeout(() => { if (!st.me) fail("timeout"); }, 15000);
+  if (typeof liff === "undefined") { clearTimeout(watchdog); fail("sdk not loaded"); throw new Error("sdk"); }
   liff.init({ liffId: LIFF_ID })
     .then(async () => {
       if (!liff.isLoggedIn()) { liff.login(); return; }
       const d = await api("me");
       if (!d || !d.ok) throw new Error(errText(d));
+      clearTimeout(watchdog);
       render(d);
     })
-    .catch(err => fail(err && err.message ? err.message : String(err)));
+    .catch(err => { clearTimeout(watchdog); fail(err && err.message ? err.message : String(err)); });
 </script>
 </body>
 </html>
