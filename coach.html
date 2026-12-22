@@ -45,11 +45,14 @@
   .x { font: inherit; font-size: 13px; background: none; border: 0; color: var(--err); cursor: pointer; padding: 0; }
   .item { display: grid; grid-template-columns: 1fr 70px 70px 120px 28px; gap: 6px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
   .item .nm { font-size: 15px; }
-  .item input, .item select { font-size: 14px; padding: 7px 8px; }
+  .item input, .item select { font-size: 16px; padding: 7px 8px; }
   .pick { max-height: 260px; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; background: #fff; margin-top: 6px; }
   .pick button { display: block; width: 100%; text-align: left; font: inherit; font-size: 14px; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 8px 10px; cursor: pointer; color: var(--ink); }
   .pick button small { color: var(--sub); margin-left: 6px; }
   .mobsel { display: none; }
+  .pendtop { margin: 8px 20px 0; }
+  .pendtop button { font: inherit; font-size: 15px; font-weight: 700; background: var(--sun-soft, #FDF3D3); color: var(--warn, #8A5A00); border: 1.5px solid var(--sun, #F2C246); border-radius: 12px; padding: 9px 14px; cursor: pointer; }
+  textarea.tostu { background: var(--sun-soft, #FDF3D3); }
   @media (max-width: 760px) {
     .wrap { display: block; }
     .list { display: none; }
@@ -84,23 +87,50 @@
 <script>
   const LIFF_ID = "2013282114-P5mstRl0";
   const API_URL = "https://script.google.com/macros/s/AKfycbwfS4IYQhiYZJFcBvGQZz0ZS-mcPNXq-BF3nqOHn9cxKnt9-oTzNCfJHNtjFdWdHytaPA/exec";
-  const ERR = { bad_class: "這個班別不在清單裡，請重新整理。", not_coach: "你的教練權限還沒開通。", busy: "現在使用的人比較多，請再按一次。", bad_request: "資料不太對，請重新整理再試。", auth: "LINE 身分驗證沒有通過，請重新打開。", busy_new: "今天申請的人太多了，請明天再試。", sched_long: "課表最多 4000 字，請刪掉已經過去的週次再存。", sched_conflict: "另一位教練剛剛改過這份課表。" };
+  const ERR = { bad_class: "這個班別不在清單裡，請重新整理。", not_coach: "你的教練權限還沒開通。", busy: "現在使用的人比較多，請再按一次。", bad_request: "資料不太對，請重新整理再試。", auth: "LINE 身分驗證沒有通過，請重新打開。", busy_new: "今天申請的人太多了，請明天再試。", sched_long: "課表最多 4000 字，請刪掉已經過去的週次再存。", sched_conflict: "另一位教練剛剛改過這份課表。", stu_changed: "另一位教練剛剛處理過這位學員，畫面已經更新，請再看一次。", server: "系統暫時出了點狀況，請過一下再試。" };
   const FREQ = ["一週1次", "一週2次", "一週3次", "一週4次", "一週5次", "每天"];
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
   const pad2 = n => String(n).padStart(2, "0");
   const errText = d => ERR[d && d.error] || "發生錯誤，請稍後再試。";
-  const st = { home: null, cur: "", det: null, tab: "rec", draft: [], gl: null, filter: "", cls: "", noteKind: "給學員", flash: "" };
+  const st = { home: null, cur: "", det: null, tab: "rec", draft: [], gl: null, filter: "", cls: "", noteKind: "", flash: null, dr: {} };
+  // 還沒存的課表、筆記草稿：切分頁、換學員、重新登入都留著（存在這個瀏覽器分頁裡，關掉分頁就清除）
+  try { st.dr = JSON.parse(sessionStorage.getItem("cdraft") || "{}") || {}; } catch (e) { st.dr = {}; }
+  const saveDr = () => { try { sessionStorage.setItem("cdraft", JSON.stringify(st.dr)); } catch (e) {} };
+  const setDr = (k, v) => { if (v) st.dr[k] = v; else delete st.dr[k]; saveDr(); };
+  function tokenExpired(){ try { const t = liff.getDecodedIDToken(); return !!(t && t.exp && t.exp * 1000 - Date.now() < 60000); } catch (e) { return false; } }
+  // 登入超過一小時會過期：在一般瀏覽器直接重新登入（草稿已經存著）；在 LINE 裡請重新打開
+  function relogin(){
+    try {
+      if (liff.isInClient()) return false;
+      if (Date.now() - Number(sessionStorage.getItem("relog") || 0) < 60000) return false;
+      sessionStorage.setItem("relog", String(Date.now()));
+      liff.logout(); liff.login({ redirectUri: location.href });
+      return true;
+    } catch (e) { return false; }
+  }
+  const today = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+  const addDay = (s, n) => { const a = s.split("-").map(Number); return new Date(Date.UTC(a[0], a[1] - 1, a[2] + n)).toISOString().slice(0, 10); };
 
-  async function api(action, extra){
+  const READS = ["coachhello", "coach", "cstu"];
+  async function api(action, extra, tries){
     const idToken = liff.getIDToken();
     if (!idToken) throw new Error("沒有拿到 LINE 登入資訊");
+    const expired = "LINE 登入已經過期（超過一小時），請重新打開這一頁。還沒存的課表和筆記會留著。";
+    if (tokenExpired()) { if (relogin()) return new Promise(() => {}); throw new Error(expired); }
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 30000);
+    let out;
     try {
       const res = await fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(Object.assign({ action, idToken }, extra || {})), signal: ctl.signal });
-      return JSON.parse(await res.text());
-    } catch (e) { console.error(action, e); throw new Error("網路有點慢，請再試一次。"); }
+      out = JSON.parse(await res.text());
+    } catch (e) {
+      console.error(action, e);
+      if (tries !== 0 && READS.indexOf(action) >= 0) { clearTimeout(timer); await new Promise(r => setTimeout(r, 1200)); return api(action, extra, 0); }   // 只有「讀取」自動再試一次
+      throw new Error("網路有點慢，請再試一次。");
+    }
     finally { clearTimeout(timer); }
+    if (out && out.error === "auth") { if (relogin()) return new Promise(() => {}); throw new Error(expired); }
+    return out;
   }
   const paceOf = (km, sec) => { if (!(km > 0 && sec > 0)) return ""; const p = Math.round(sec / km); return Math.floor(p / 60) + "'" + pad2(p % 60) + '"'; };
   const durOf = sec => { const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60; return (h ? h + ":" + pad2(m) : m) + ":" + pad2(s); };
@@ -111,21 +141,29 @@
     let d;
     try { d = await api("coachhello"); } catch (e) { $("hello").textContent = "暫時連不上"; $("app").innerHTML = '<p class="sub" style="padding:0 20px">' + esc(e.message) + '</p>'; return; }
     if (!d.ok) { $("hello").textContent = "暫時連不上"; $("app").innerHTML = '<p class="sub err" style="padding:0 20px">' + esc(errText(d)) + '</p>'; return; }
-    if (!d.coach) { renderApply(d.applied); return; }
+    if (!d.coach) { renderApply(d.applied, d.code); return; }
     $("hello").textContent = d.name + "，你好";
-    try { st.gl = await (await fetch("gl-data.json", { cache: "no-cache" })).json(); } catch (e) { st.gl = { videos: [], folders: [] }; }
-    await loadHome();
+    try { st.gl = await (await fetch("gl-data.json", { cache: "no-cache" })).json(); } catch (e) { st.gl = { videos: [], folders: [] }; st.glFail = true; }
+    await loadHomeSafe();
   }
-  function renderApply(applied){
+  // 讀學員清單失敗：留一個「再試一次」，不會卡在空白畫面
+  async function loadHomeSafe(){
+    try { await loadHome(); }
+    catch (e) {
+      $("app").innerHTML = '<div style="padding:0 20px"><p class="sub err">' + esc(e.message || "沒有讀到學員清單。") + '</p><button class="btn" id="homeRetry">再試一次</button></div>';
+      $("homeRetry").onclick = () => { $("app").innerHTML = '<p class="sub" style="padding:0 20px">讀取中…</p>'; loadHomeSafe(); };
+    }
+  }
+  function renderApply(applied, code){
     $("hello").textContent = "教練權限";
     $("app").innerHTML = '<div style="padding:0 20px;max-width:460px">' + (applied
-      ? '<p class="sub">已經送出申請，等廢廢開通。開通後重新打開這一頁。</p>'
+      ? '<p class="sub">已經送出申請，等廢廢開通。開通後重新打開這一頁。</p>' + (code ? '<p class="sub" style="color:var(--ink)">你的申請碼：<b style="font-size:22px;letter-spacing:2px">' + esc(code) + '</b><br>請私下把這組申請碼告訴廢廢，他核對後才會開通。</p>' : '')
       : '<p class="sub">這一頁只有跑班教練能用。填上你的名字申請，廢廢開通後就能看到學員資料。</p><label class="sub" for="cName">教練名字</label><input id="cName" class="in" maxlength="20"><button class="btn" id="cApply">申請</button><p class="sub err" id="cMsg"></p>') + '</div>';
     if (applied) return;
     $("cApply").onclick = async () => {
       const name = $("cName").value.trim(); if (!name) { $("cMsg").textContent = "請填名字。"; return; }
       $("cApply").disabled = true;
-      try { const d = await api("coachhello", { name }); if (!d.ok) throw new Error(errText(d)); renderApply(true); }
+      try { const d = await api("coachhello", { name }); if (!d.ok) throw new Error(errText(d)); renderApply(true, d.code); }
       catch (e) { $("cMsg").textContent = e.message; $("cApply").disabled = false; }
     };
   }
@@ -133,9 +171,9 @@
   /* ---------- 學員清單 ---------- */
   async function loadHome(){
     const d = await api("coach");
-    if (!d.ok) { $("app").innerHTML = '<p class="sub err" style="padding:0 20px">' + esc(errText(d)) + '</p>'; return; }
+    if (!d.ok) throw new Error(errText(d));   // 交給 loadHomeSafe 顯示「再試一次」
     st.home = d;
-    $("app").innerHTML = '<div class="seg" id="clsF" style="padding:4px 20px 0;margin:8px 0 2px"></div><div style="padding:0 20px;max-width:320px"><input class="in" id="flt" placeholder="找學員（名字或 LINE 名稱）" style="margin:6px 0 4px"></div><div class="mobsel"><select id="mSel"></select></div><div class="wrap"><nav class="list" id="list"></nav><main class="main" id="main"></main></div>';
+    $("app").innerHTML = '<div class="pendtop" id="pendTop"></div>' + (st.glFail ? '<p class="sub err" style="padding:0 20px">跟練影片清單沒有讀到，派功課時找不到跟練影片；重新整理這一頁再試。</p>' : '') + '<div class="seg" id="clsF" style="padding:4px 20px 0;margin:8px 0 2px"></div><div style="padding:0 20px;max-width:320px"><input class="in" id="flt" placeholder="找學員（名字或 LINE 名稱）" style="margin:6px 0 4px"></div><div class="mobsel"><select id="mSel"></select></div><div class="wrap"><nav class="list" id="list"></nav><main class="main" id="main"></main></div>';
     $("flt").value = st.filter;
     $("clsF").onclick = e => { const b = e.target.closest("[data-c]"); if (!b) return; st.cls = b.dataset.c; drawList(); };
     $("flt").addEventListener("input", e => { if (e.isComposing) return; st.filter = e.target.value; drawList(); });   // 注音選字中先不篩
@@ -154,8 +192,8 @@
     $("clsF").innerHTML = btn("", "全部", all.length) + cl.map(c => btn(c, c, all.filter(s => s.cls === c).length)).join("") + (none ? btn("_none", "未分班", none) : "");
   }
   function sorted(){
-    const f = st.filter.trim();
-    return inCls().filter(s => !f || (s.name + s.line).indexOf(f) >= 0)
+    const f = st.filter.trim().toLowerCase();
+    return inCls().filter(s => !f || (s.name + s.line).toLowerCase().indexOf(f) >= 0)
       .sort((a, b) => order(a).charAt(0) !== order(b).charAt(0) ? order(a).localeCompare(order(b)) : (b.lastRep ? b.lastRep.at : b.lastRun || "").localeCompare(a.lastRep ? a.lastRep.at : a.lastRun || ""));
   }
   function meta(s){
@@ -165,6 +203,10 @@
   }
   function drawList(){
     drawCls();
+    // 等確認的總數放在最上面（手機也看得到），算全部班別；點了直接跳到第一位
+    const allPend = st.home.students.filter(s => s.st === "待確認");
+    $("pendTop").innerHTML = allPend.length ? '<button type="button" id="pendGo">' + allPend.length + ' 位學員等你確認　→</button>' : '';
+    if (allPend.length) $("pendGo").onclick = () => { st.cls = ""; st.filter = ""; if ($("flt")) $("flt").value = ""; openStu(allPend[0].key); window.scrollTo(0, 0); };
     const pend = inCls().filter(s => s.st === "待確認").length;
     $("list").innerHTML =
       (pend ? '<p class="sub warn">' + pend + ' 位等你確認</p>' : '') +
@@ -177,28 +219,32 @@
 
   /* ---------- 單一學員 ---------- */
   async function openStu(key){
-    if (st.cur !== key) st.draft = [];
+    if (st.cur !== key) { st.draft = []; st.noteKind = ""; }   // 換學員：筆記種類要重新選
     st.cur = key; st.det = null; drawList();
     const s = stuOf(key);
     if (s.st !== "已確認") { renderConfirm(s); return; }
     $("main").innerHTML = '<p class="sub">讀取中…</p>';
     try { const d = await api("cstu", { key }); if (!d.ok) throw new Error(errText(d)); if (st.cur !== key) return; st.det = d; }
-    catch (e) { $("main").innerHTML = '<p class="sub err">' + esc(e.message) + '</p>'; return; }
+    catch (e) { if (st.cur === key) $("main").innerHTML = '<p class="sub err">' + esc(e.message) + '</p>'; return; }   // 已經換到別的學員就不要蓋掉他的畫面
     renderStu();
   }
   const clsSel = (id, cur) => '<select id="' + id + '" style="max-width:300px"><option value="">未分班</option>' + (st.home.classes || []).map(c => '<option' + (c === cur ? ' selected' : '') + '>' + esc(c) + '</option>').join("") + '</select>';
   function renderConfirm(s){
-    $("main").innerHTML = '<p class="hello" style="font-size:20px">' + esc(s.name) + '</p><p class="sub">LINE 名稱：' + esc(s.line) + '・確認碼 ' + esc(s.key.slice(1)) + '</p>' +
+    const flash = st.flash && st.flash.key === s.key ? st.flash.text : ""; st.flash = null;
+    $("main").innerHTML = (flash ? '<p class="sub err">' + esc(flash) + '</p>' : '') + '<p class="hello" style="font-size:20px">' + esc(s.name) + '</p><p class="sub">LINE 名稱：' + esc(s.line) + '・確認碼 ' + esc(s.key.slice(1)) + '</p>' +
       (s.st === "待確認" ? '<p class="sub">這位學員在學員頁填了名字，確認是跑班學員後，他才能記錄跑步、看到課表。</p>' : '<p class="sub">這位已設為不通過。</p>') +
       '<label class="sub" for="cfName">名字（可以修正）</label><input id="cfName" class="in" maxlength="20" value="' + esc(s.name) + '" style="max-width:300px">' +
       '<label class="sub" for="cfCls" style="display:block;margin-top:10px">班別（可以修正）</label>' + clsSel("cfCls", s.cls) +
+      '<label class="sub" style="display:flex;gap:8px;align-items:center;margin-top:12px;color:var(--ink)"><input type="checkbox" id="cfPush" style="width:18px;height:18px"> 確認後用官方 LINE 通知學員（每月則數有限，不勾的話學員自己打開學員頁就看得到）</label>' +
       '<div><button class="btn" id="cfYes">確認是跑班學員</button> ' + (s.st === "待確認" ? '<button class="btn danger" id="cfNo">不是跑班學員</button>' : '') + '</div><p class="sub err" id="cfMsg"></p>';
     const go = async yes => {
       const btns = ["cfYes", "cfNo"].map($).filter(Boolean); btns.forEach(b => b.disabled = true); $("cfMsg").className = "sub"; $("cfMsg").textContent = "處理中…";
       try {
-        const d = await api("cconfirm", { key: s.key, yes, name: $("cfName").value.trim(), cls: $("cfCls").value }); if (!d.ok) throw new Error(errText(d));
+        const d = await api("cconfirm", { key: s.key, yes, was: s.st, push: yes && $("cfPush").checked, name: $("cfName").value.trim(), cls: $("cfCls").value });
+        if (d.error === "stu_changed") { st.flash = { key: s.key, text: ERR.stu_changed }; await loadHomeSafe(); return; }
+        if (!d.ok) throw new Error(errText(d));
         st.home.students = d.students;
-        if (yes) st.flash = d.notice === "ok" ? "已確認，也用官方 LINE 通知學員了。" : d.notice === "skip" ? "已確認。學員沒加官方 LINE 好友，收不到通知，請直接在 LINE 告訴他。" : d.notice ? "已確認。這次沒有傳出 LINE 通知，請直接在 LINE 告訴學員。" : "已確認。";
+        if (yes) st.flash = { key: s.key, text: d.notice === "ok" ? "已確認，也用官方 LINE 通知學員了。" : d.notice === "skip" ? "已確認。學員沒加官方 LINE 好友，收不到通知，請直接在 LINE 告訴他。" : d.notice === "off" ? "已確認。這次沒有用 LINE 通知，學員重新打開學員頁就看得到。" : d.notice === "quota" ? "已確認。這個月的 LINE 通知則數用完了，請直接在 LINE 告訴學員。" : d.notice ? "已確認。這次沒有傳出 LINE 通知，請直接在 LINE 告訴學員。" : "已確認。" };
         drawList(); if (st.cur === s.key) openStu(s.key);
       }
       catch (e) { $("cfMsg").className = "sub err"; $("cfMsg").textContent = e.message; btns.forEach(b => b.disabled = false); }
@@ -209,11 +255,11 @@
   const TABS = [["rec", "紀錄"], ["sched", "課表"], ["hw", "功課"], ["note", "筆記"]];
   function renderStu(){
     const s = stuOf(st.cur), d = st.det;
-    const wk = new Date(); wk.setDate(wk.getDate() - 6); const from = dayStr(wk);
+    const from = addDay(today(), -6);
     const runs = d.runs || [], km7 = runs.filter(x => x.d >= from).reduce((a, x) => a + x.km, 0);
     const lp = (d.pains || []).find(p => p.pain != null);
-    const flash = st.flash; st.flash = "";
-    $("main").innerHTML = (flash ? '<p class="sub ok">' + esc(flash) + '</p>' : '') + '<p class="hello" style="font-size:22px">' + esc(s.name) + '</p><p class="sub">LINE：' + esc(s.line) + '</p>' +
+    const flash = st.flash && st.flash.key === st.cur ? st.flash.text : ""; st.flash = null;   // 提示只出現在那位學員的頁面
+    $("main").innerHTML = (flash ? '<p class="sub ok">' + esc(flash) + '</p>' : '') + '<p class="hello" style="font-size:22px">' + esc(s.name) + '</p><p class="sub">LINE：' + esc(s.line) + '　<button type="button" class="x" id="stOff">取消跑班資格</button></p>' +
       '<div style="display:flex;gap:8px;align-items:center;margin-top:6px"><span class="sub" style="margin:0">班別</span>' + clsSel("stCls", s.cls) + '<span class="sub" id="clsMsg" style="margin:0"></span></div>' +
       '<div class="figs"><div class="fig"><b>' + (Math.round(km7 * 10) / 10) + '</b><span>最近 7 天公里</span></div><div class="fig"><b>' + (lp ? lp.pain : "–") + '</b><span>最近痠痛' + (lp ? '（' + esc(String(lp.at).slice(5, 10)) + '）' : '') + '</span></div><div class="fig"><b>' + Object.keys(d.watched || {}).length + '</b><span>看過的跟練影片</span></div></div>' +
       '<div class="seg" id="stTabs" style="margin-top:18px">' + TABS.map(t => '<button data-t="' + t[0] + '" aria-pressed="' + (st.tab === t[0]) + '">' + t[1] + '</button>').join("") + '</div><div id="pane"></div>';
@@ -222,6 +268,16 @@
       try { const d = await api("cclass", { key, cls: v }); if (!d.ok) throw new Error(errText(d)); st.home.students = d.students; st.home.classes = d.classes; drawList(); if (st.cur === key && $("clsMsg")) { $("clsMsg").className = "sub ok"; $("clsMsg").textContent = "已改成" + (v || "未分班"); } }
       catch (err) { if ($("clsMsg")) { $("clsMsg").className = "sub err"; $("clsMsg").textContent = err.message; } }
       if ($("stCls")) $("stCls").disabled = false;
+    };
+    $("stOff").onclick = async () => {
+      const key = st.cur;
+      if (!confirm("確定取消「" + s.name + "」的跑班資格？\n取消後他看不到課表、不能記錄；紀錄都會留著，之後可以再確認回來。")) return;
+      try {
+        const d = await api("cconfirm", { key, yes: false, was: "已確認" });
+        if (d.error === "stu_changed") { st.flash = { key, text: ERR.stu_changed }; await loadHomeSafe(); return; }
+        if (!d.ok) throw new Error(errText(d));
+        st.home.students = d.students; drawList(); if (st.cur === key) openStu(key);
+      } catch (err) { alert(err.message); }
     };
     $("stTabs").onclick = e => { const b = e.target.closest("[data-t]"); if (!b) return; st.tab = b.dataset.t; renderStu(); };
     ({ rec: paneRec, sched: paneSched, hw: paneHw, note: paneNote })[st.tab]();
@@ -244,23 +300,31 @@
   }
   function paneSched(){
     const s = st.det.sched || {};
-    $("pane").innerHTML = '<p class="sub">兩種寫法都可以：<br>① 週菜單（不寫日期）：用「/」分開不同天的課，例如<br>8K jog / 10&#39; WU 3×3K @7:20/KM R2&#39; jog 10&#39; CD / 週末 16K LSD +6ST<br>學員頁會整份列出來。<br>② 排日期：一天一行，開頭寫日期，例如 12/24 E 8K，學員頁會標出當天的課。</p>' +
-      '<textarea id="sTxt" maxlength="4000" style="min-height:260px;margin-top:10px">' + esc(s.text) + '</textarea>' +
-      '<button class="btn" id="sSave">儲存課表</button><p class="sub" id="sMsg">' + (s.at ? esc(s.by) + ' 更新於 ' + esc(s.at) : '') + '</p>';
+    const dk = "s|" + st.cur, dtxt = st.dr[dk];
+    $("pane").innerHTML = '<p class="sub">兩種寫法都可以：<br>① 週菜單（不寫日期）：用「 / 」分開不同天的課（斜線前後各空一格），例如<br>8K jog / 10&#39; WU 3×3K @7:20/KM R2&#39; jog 10&#39; CD / 週末 16K LSD +6ST<br>學員頁會整份列出來。<br>② 排日期：一天一行，開頭寫日期，例如 12/24 E 8K，學員頁會標出當天的課。</p>' +
+      '<textarea id="sTxt" maxlength="4000" style="min-height:260px;margin-top:10px">' + esc(dtxt != null ? dtxt : s.text) + '</textarea>' +
+      '<button class="btn" id="sSave">儲存課表</button><p class="sub" id="sMsg">' + (dtxt != null && dtxt !== (s.text || "") ? '<span class="warn">上面是你還沒儲存的內容，記得按「儲存課表」。</span> ' : '') + (s.at ? esc(s.by) + ' 更新於 ' + esc(s.at) : '') + '</p>';
+    $("sTxt").oninput = e => {
+      const v = e.target.value === (s.text || "") ? "" : e.target.value, bk = "sb|" + st.cur;
+      if (v && st.dr[bk] == null) setDr(bk, "\u0001" + (s.text || ""));   // 草稿是根據哪一版課表寫的（前面多一個字元，空白課表也記得住）
+      if (!v) setDr(bk, "");
+      setDr(dk, v);
+    };
     $("sSave").onclick = async () => {
       const key = st.cur, mine = $("sTxt").value;
       $("sSave").disabled = true;
       try {
-        const d = await api("csched", { key, text: mine, base: s.text || "" });
-        if (st.cur !== key || !$("sSave")) return;   // 存的途中換了學員或分頁
+        const d = await api("csched", { key, text: mine, base: st.dr["sb|" + key] != null ? st.dr["sb|" + key].slice(1) : (s.text || "") });
+        if (d.ok) { setDr("s|" + key, ""); setDr("sb|" + key, ""); if (st.cur === key && st.det) st.det.sched = d.sched; stuOf(key).sched = !!d.sched.text.trim(); }   // 存的途中換了分頁，狀態也要更新
+        if (st.cur !== key || !$("sSave")) { drawList(); return; }
         if (d.error === "sched_conflict" && d.sched) {
-          st.det.sched = d.sched; paneSched();
+          setDr("s|" + key, ""); setDr("sb|" + key, ""); st.det.sched = d.sched; paneSched();
           $("sMsg").className = "sub err"; $("sMsg").textContent = "另一位教練（" + (d.sched.by || "") + "）剛剛改過這份課表，上面已經換成最新版本。你剛剛打的內容在下面，請合併後再存一次。";
           $("sMsg").insertAdjacentHTML("afterend", '<textarea readonly style="min-height:160px;margin-top:6px;opacity:.85">' + esc(mine) + '</textarea>');
           return;
         }
         if (!d.ok) throw new Error(errText(d));
-        st.det.sched = d.sched; stuOf(key).sched = !!d.sched.text.trim(); drawList(); paneSched(); $("sMsg").className = "sub ok"; $("sMsg").textContent = "存好了，學員重新打開學員頁就看得到。";
+        setDr("s|" + key, ""); st.det.sched = d.sched; stuOf(key).sched = !!d.sched.text.trim(); drawList(); paneSched(); $("sMsg").className = "sub ok"; $("sMsg").textContent = "存好了，學員重新打開學員頁就看得到。";
       }
       catch (e) { if (st.cur === key && $("sMsg")) { $("sMsg").className = "sub err"; $("sMsg").textContent = e.message; } }
       if ($("sSave")) $("sSave").disabled = false;
@@ -275,9 +339,11 @@
   }
   function paneHw(){
     const cur = st.det.hw;
-    $("pane").innerHTML = '<h2>目前的功課</h2>' + (cur && cur.items.length ? cur.items.map(x => '<div class="sub">' + esc(x.n) + '　' + esc([x.s, x.f].filter(Boolean).join("・")) + '</div>').join("") + '<p class="sub">派出時間 ' + esc(cur.at) + '</p><button class="btn ghost" id="hCopy">複製到下面修改</button>' : '<p class="sub">還沒有派功課。</p>') +
+    const pushText = p => !p ? "LINE 通知：排隊中，5 分鐘內傳出" : p === "不推播" ? "沒有用 LINE 通知（學員打開學員頁就看得到）" : p.indexOf("已送到") === 0 ? "LINE 通知：" + p : p === "額度不足未推播" ? "LINE 通知沒有傳出：這個月的則數用完了，請手動告訴學員" : "LINE 通知沒有送到：學員沒加官方 LINE 好友，請手動告訴學員";
+    $("pane").innerHTML = '<h2>目前的功課</h2>' + (cur && cur.items.length ? cur.items.map(x => '<div class="sub">' + esc(x.n) + '　' + esc([x.s, x.f].filter(Boolean).join("・")) + '</div>').join("") + '<p class="sub">派出時間 ' + esc(cur.at) + '・' + esc(pushText(cur.push || "")) + '</p><button class="btn ghost" id="hCopy">複製到下面修改</button>' : '<p class="sub">還沒有派功課。</p>') +
       '<h2>新的功課</h2><div id="hItems"></div><input class="in" id="hFind" placeholder="搜尋動作或影片，點一下加入" style="margin-top:10px"><div class="pick" id="hPick"></div>' +
-      '<button class="btn" id="hSend">派出功課</button><p class="sub" id="hMsg">派出後會用官方 LINE 傳給學員（學員要先加好友）。舊的功課會換成新的。</p>';
+      '<label class="sub" style="display:flex;gap:8px;align-items:center;margin-top:12px;color:var(--ink)"><input type="checkbox" id="hPush" style="width:18px;height:18px"> 用官方 LINE 通知學員（每月則數有限，不勾的話學員打開學員頁就看得到）</label>' +
+      '<button class="btn" id="hSend">派出功課</button><p class="sub" id="hMsg">派出後，舊的功課會換成新的。</p>';
     drawItems(); drawPick("");
     if ($("hCopy")) $("hCopy").onclick = () => { st.draft = cur.items.map(x => { const m = /^(\d+)組×(.+)$/.exec(x.s || ""); return { n: x.n, u: x.u, sets: m ? m[1] : "", reps: m ? m[2] : (x.s || ""), f: x.f || "一週3次" }; }); drawItems(); };
     $("hFind").oninput = e => drawPick(e.target.value.trim());
@@ -285,9 +351,15 @@
     $("hSend").onclick = async () => {
       if (!st.draft.length) { $("hMsg").className = "sub err"; $("hMsg").textContent = "先加入至少一個動作。"; return; }
       const items = st.draft.map(x => ({ n: x.n, u: x.u, s: (x.sets ? x.sets + "組×" : "") + (x.reps || ""), f: x.f }));
-      const key = st.cur;
+      const key = st.cur, push = $("hPush").checked;
+      if (!confirm("派出這 " + items.length + " 個動作給「" + stuOf(key).name + "」？" + (cur && cur.items.length ? "\n目前的功課會換成這份新的。" : "") + (push ? "\n會用官方 LINE 通知學員。" : ""))) return;
       $("hSend").disabled = true;
-      try { const d = await api("chw", { key, items }); if (!d.ok) throw new Error(errText(d)); if (st.cur !== key || !$("hSend")) return; st.det.hw = d.hw; st.draft = []; paneHw(); $("hMsg").className = "sub ok"; $("hMsg").textContent = "派出了，5 分鐘內會用官方 LINE 傳給學員。"; }
+      try {
+        const d = await api("chw", { key, items, push }); if (!d.ok) throw new Error(errText(d));
+        if (st.cur === key) { st.det.hw = d.hw; st.draft = []; }   // 派出途中切了分頁也要清掉草稿，不然回來會再派一次
+        if (st.cur !== key || !$("hSend")) return;
+        paneHw(); $("hMsg").className = "sub ok"; $("hMsg").textContent = push && !(d.hw && d.hw.push === "不推播") ? "派出了，5 分鐘內會用官方 LINE 傳給學員。" : "派出了，學員打開學員頁就看得到（這次沒有用 LINE 通知）。";
+      }
       catch (e) { if (st.cur === key && $("hMsg")) { $("hMsg").className = "sub err"; $("hMsg").textContent = e.message; $("hSend").disabled = false; } }
     };
   }
@@ -303,28 +375,34 @@
   function paneNote(){
     const notes = st.det.notes || [];
     $("pane").innerHTML = '<div class="seg" id="nKind"><button data-v="給學員" aria-pressed="' + (st.noteKind === "給學員") + '">給學員看的重點</button><button data-v="教練評估" aria-pressed="' + (st.noteKind === "教練評估") + '">教練評估（學員看不到）</button></div>' +
-      '<textarea id="nTxt" maxlength="1500" placeholder="例如：這次處理了右小腿，這週輕鬆跑為主，間歇先停一次"></textarea><button class="btn" id="nSave"></button><p class="sub" id="nMsg"></p>' +
+      '<textarea id="nTxt" maxlength="1500" placeholder="先選上面的種類，再寫筆記。例如：這次處理了右小腿，這週輕鬆跑為主，間歇先停一次">' + esc(st.dr["n|" + st.cur] || "") + '</textarea><button class="btn" id="nSave"></button><p class="sub" id="nMsg"></p>' +
       ['給學員', '教練評估'].map(k => '<h2>' + (k === '給學員' ? '給學員看的重點' : '教練評估（學員看不到）') + '</h2>' + (notes.filter(n => n.kind === k).map(n => '<div class="note"><div class="nt">' + esc(n.text) + '</div><div class="who">' + esc(n.by) + '・' + esc(String(n.at).slice(0, 16)) + '<button class="x" data-del="' + esc(n.id) + '">刪除</button></div></div>').join("") || '<p class="sub">還沒有。</p>')).join("");
-    const label = () => { $("nSave").textContent = st.noteKind === "給學員" ? "新增（學員看得到）" : "新增（只有教練看得到）"; };
+    const label = () => {
+      $("nSave").textContent = st.noteKind === "給學員" ? "新增（學員看得到）" : st.noteKind === "教練評估" ? "新增（只有教練看得到）" : "先選上面的種類";
+      $("nTxt").classList.toggle("tostu", st.noteKind === "給學員");   // 給學員看的：輸入框變黃色，提醒這則學員會看到
+    };
     label();
+    const nk = "n|" + st.cur;
+    $("nTxt").oninput = e => setDr(nk, e.target.value);
     $("nKind").onclick = e => { const b = e.target.closest("[data-v]"); if (!b) return; st.noteKind = b.dataset.v; $("nKind").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); label(); };
     $("nSave").onclick = async () => {
       const text = $("nTxt").value.trim(); if (!text) return;
       const key = st.cur, kind = st.noteKind;
+      if (!kind) { $("nMsg").className = "sub err"; $("nMsg").textContent = "請先選這則是「給學員看的重點」還是「教練評估」。"; return; }
       $("nSave").disabled = true;
-      try { const d = await api("cnote", { key, kind, text }); if (!d.ok) throw new Error(errText(d)); if (st.cur !== key || !$("nSave")) return; st.det.notes = d.notes; paneNote(); $("nMsg").className = "sub ok"; $("nMsg").textContent = kind === "給學員" ? "存好了，學員在學員頁看得到。" : "存好了，只有教練看得到。"; }
+      try { const d = await api("cnote", { key, kind, text }); if (!d.ok) throw new Error(errText(d)); setDr("n|" + key, ""); if (st.cur === key && st.det) { st.det.notes = d.notes; st.noteKind = ""; } if (st.cur !== key || !$("nSave")) return; paneNote(); $("nMsg").className = "sub ok"; $("nMsg").textContent = kind === "給學員" ? "存好了，學員在學員頁看得到。" : "存好了，只有教練看得到。"; }
       catch (e) { if (st.cur === key && $("nMsg")) { $("nMsg").className = "sub err"; $("nMsg").textContent = e.message; $("nSave").disabled = false; } }
     };
     $("pane").onclick = async e => {
-      const b = e.target.closest("[data-del]"); if (!b || !confirm("刪除這則筆記？")) return;
+      const b = e.target.closest("[data-del]"); if (!b || !confirm("刪除這則筆記？\n（學員和教練頁都不會再顯示；試算表會留下刪除紀錄）")) return;
       const key = st.cur;
-      try { const d = await api("cnotedel", { key, id: b.dataset.del }); if (!d.ok) throw new Error(errText(d)); if (st.cur !== key || !$("nSave")) return; st.det.notes = d.notes; paneNote(); }
+      try { const d = await api("cnotedel", { key, id: b.dataset.del }); if (!d.ok) throw new Error(errText(d)); if (st.cur === key && st.det) st.det.notes = d.notes; if (st.cur !== key || !$("nSave")) return; paneNote(); }
       catch (err) { alert(err.message); }
     };
   }
 
   liff.init({ liffId: LIFF_ID })
-    .then(() => { if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; } start(); })
+    .then(() => { if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; } return start(); })
     .catch(e => { console.error(e); $("hello").textContent = "LINE 登入沒有成功，請重新打開。"; });
 </script>
 </body>
