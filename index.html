@@ -242,10 +242,12 @@
   // 只有從聊天室（官方 LINE）打開時才能代學員傳訊息；訊息會出現在打開小網頁的那個聊天室
   const canChat = () => { try { return liff.isApiAvailable("sendMessages") && (liff.getContext() || {}).type === "utou"; } catch (e) { return false; } };
   async function chat(text){
-    if (!canChat() || !$("fChat") || !$("fChat").checked) return "";
+    if (!$("fChat") || !$("fChat").checked) return "";
+    const ctx = (() => { try { const c = liff.getContext() || {}; return (c.type || "none") + "/" + (liff.isInClient() ? "in" : "out"); } catch (e) { return "?"; } })();   // 暫時顯示，查出原因後拿掉
+    if (!canChat()) return "（LINE 訊息沒傳出去：要從 LINE 聊天室裡打開小網頁才能傳［" + ctx + "］）";
     try {
       if (liff.permission) { const p = await liff.permission.query("chat_message.write"); if (p && p.state === "prompt") return "（LINE 訊息沒傳出去：還沒允許小網頁傳訊息。下次勾選時，LINE 會跳出畫面，按「許可」就好）"; }
-      await liff.sendMessages([{ type: "text", text }]); return "";
+      await liff.sendMessages([{ type: "text", text }]); return "（已用你的 LINE 傳一則訊息到聊天室［" + ctx + "］）";
     }
     catch (e) {   // 傳不出去不影響預約，但要讓學員知道
       console.error("sendMessages", e);
