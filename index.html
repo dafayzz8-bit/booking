@@ -137,6 +137,7 @@
   .vid:last-child, .sl:last-child { border-bottom: 0; }
   .cat { font-size: 16px; font-weight: 700; margin: 20px 0 0; }
   .pain button[aria-pressed="true"] { font-weight: 700; }
+  .sub.warn { color: #8A5A00; }
 </style>
 </head>
 <body>
@@ -188,6 +189,7 @@
     qa_time: "現在不是填這份的時間：課前回報要在上課前填，課後回饋要在下課後 14 天內填。",
     not_linked: "還沒對應到你的學員資料，請在 LINE 跟廢廢說。",
     bad_name: "請填上名字。",
+    name_taken_run: "這個名字剛剛已經有人選了。如果那是你的名字，請直接送出，教練會幫你確認。",
     bad_class: "請選你在哪一班。",
     run_rejected: "這個 LINE 帳號沒有對應到跑班學員，請在 LINE 跟教練說。",
     run_not_ok: "教練還沒確認你的跑班資料，確認後就能記錄。",
@@ -447,7 +449,7 @@
       } catch (err) { msg.textContent = err.message; btn.disabled = false; btn.textContent = "送出回報"; }
     });
   }
-  const footHtml = () => '<p class="sub" style="opacity:.5;font-size:12px">版本 1223k</p><p class="sub" style="margin-top:28px">還沒加官方 LINE 好友？<a href="https://line.me/R/ti/p/@643qgvvt">點這裡加好友</a>，才收得到預約確認通知。</p><p class="sub"><a href="privacy.html">隱私權政策</a>：這個小網頁收集哪些資料、怎麼使用。</p>';
+  const footHtml = () => '<p class="sub" style="opacity:.5;font-size:12px">版本 1223m</p><p class="sub" style="margin-top:28px">還沒加官方 LINE 好友？<a href="https://line.me/R/ti/p/@643qgvvt">點這裡加好友</a>，才收得到預約確認通知。</p><p class="sub"><a href="privacy.html">隱私權政策</a>：這個小網頁收集哪些資料、怎麼使用。</p>';
 
   /* ---------- 分頁：我的訓練（跑班）／跟練影片／一對一預約 ---------- */
   const TABS = [["run", "我的訓練"], ["gl", "跟練影片"], ["one", "一對一預約"]];
@@ -471,21 +473,40 @@
   function renderRun(){
     const r = runOf();
     if (!r.st) {
-      $body.innerHTML = '<p class="msg">有意思跑步訓練班的學員，先填上你的名字。教練確認後，這裡就能看到你的課表、記錄跑步、看功課。</p>' +
-        '<label class="f" for="rjName">名字（跟教練平常叫你的一樣）</label><input id="rjName" class="in" maxlength="20" autocomplete="name" value="' + esc(r.name || "") + '">' +
+      $body.innerHTML = '<p class="msg">有意思跑步訓練班的學員，先找到你的名字。教練確認後，這裡就能看到你每週的菜單。</p>' +
+        '<label class="f" for="rjName">輸入你的名字（跟教練菜單上寫的一樣），再從下面點選</label><input id="rjName" class="in" maxlength="20" autocomplete="off" value="' + esc(r.name || "") + '">' +
+        '<div id="rjPick" aria-live="polite"></div>' +
         ((r.classes || []).length ? '<label class="f">你在哪一班？</label><div class="seg" id="rjCls">' + r.classes.map(c => '<button type="button" data-c="' + esc(c) + '" aria-pressed="' + (c === r.cls) + '">' + esc(c) + '</button>').join("") + '</div>' : '') +
         '<label class="chk"><input type="checkbox" id="rjOk"> 我同意把我的菜單打勾、跑步紀錄、痠痛程度和心得存起來，給跑班教練們追蹤我的狀況。<a href="privacy.html" target="_blank">隱私權政策</a></label>' +
         '<p class="sub">這是跑班學員用的；只約一對一的話不用填，直接到「一對一預約」。</p>' +
         '<button class="btn" type="button" id="rjSend">送出</button><p class="sub err" id="rjMsg"></p>' + footHtml();
       let cls = r.cls || "";
       if ($("rjCls")) $("rjCls").addEventListener("click", e => { const b = e.target.closest("[data-c]"); if (!b) return; cls = b.dataset.c; $("rjCls").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); });
+      // 打字找名字：至少一個字才查，只列出符合的幾個（不會把整份名單給人看）
+      let pick = null, seq = 0, timer = null;
+      const showPick = (list, q) => {
+        const box = $("rjPick"); if (!box) return;
+        if (pick) { box.innerHTML = '<p class="sub ok" style="margin:6px 0 0">已選：' + esc(pick.name) + '</p>'; return; }
+        if (!q) { box.innerHTML = ''; return; }
+        box.innerHTML = list && list.length ? '<p class="sub" style="margin:6px 0 4px">點你的名字：</p><div class="seg" style="flex-wrap:wrap">' + list.map(x => '<button type="button" data-n="' + esc(x.id) + '" data-name="' + esc(x.name) + '" aria-pressed="false">' + esc(x.name) + '</button>').join("") + '</div>'
+          : '<p class="sub" style="margin:6px 0 0">' + (list ? "名單上沒找到這個名字。沒關係，確認名字沒打錯後直接送出，教練會幫你對上。" : "找名字中…") + '</p>';
+      };
+      const look = () => {
+        const q = $("rjName").value.trim(), my = ++seq;
+        if (!q) { showPick(null, ""); return; }
+        showPick(null, q);
+        api("rnames", { q }).then(d => { if (my === seq && !pick) showPick(d.ok ? d.list || [] : [], q); }).catch(() => { if (my === seq && !pick) showPick([], q); });
+      };
+      $("rjName").addEventListener("input", () => { pick = null; clearTimeout(timer); timer = setTimeout(look, 400); });
+      $("rjPick").addEventListener("click", e => { const b = e.target.closest("[data-n]"); if (!b) return; pick = { id: b.dataset.n, name: b.dataset.name }; seq++; $("rjName").value = pick.name; showPick(null, pick.name); });
+      if ($("rjName").value.trim()) look();
       $("rjSend").addEventListener("click", async () => {
         const name = $("rjName").value.trim(), msg = $("rjMsg"), btn = $("rjSend");
         if (!name) { msg.textContent = "請填上名字。"; return; }
         if ($("rjCls") && !cls) { msg.textContent = "請選你在哪一班。"; return; }
         if (!$("rjOk").checked) { msg.textContent = "請先勾選同意。"; return; }
         btn.disabled = true; btn.textContent = "送出中…"; msg.textContent = "";
-        try { const d = await api("runjoin", { name, cls, consent: true }); if (!d.ok) throw new Error(errText(d)); render(d); }
+        try { const d = await api("runjoin", { name, cls, consent: true, nid: pick ? pick.id : "" }); if (!d.ok) { if (d.error === "name_taken_run") { pick = null; look(); } throw new Error(errText(d)); } render(d); }
         catch (err) { msg.textContent = err.message; btn.disabled = false; btn.textContent = "送出"; }
       });
       return;
@@ -526,12 +547,13 @@
   const itemLabel = (x, i) => /^週末/.test(x) ? "週末" : String(i + 1);
   function renderSched(){
     const s = runOf().sched || {}, items = s.items || [], box = $("sched"), t = today();
+    const meta = (s.race || s.phase ? '<p class="sub" style="margin-top:0"><b>' + esc(s.race || "") + '</b>' + (s.race && s.phase ? "　" : "") + esc(s.phase || "") + '</p>' : '') + (s.memo ? '<p class="sub warn" style="margin-top:0">教練備註：' + esc(s.memo) + '</p>' : '');
     if (!items.length) {
       box.innerHTML = '<p class="sub">這週還沒有菜單。教練發了之後會出現在這裡。</p>' + prevHtml();
       return;
     }
     const open = st.tickOpen;
-    box.innerHTML = '<p class="sub" style="margin-top:0">' + esc(wkLabel(s.week)) + '　完成 <b class="ok">' + s.done + '</b>／' + items.length + '　跑完一項就點一下打勾。</p><div class="menu">' +
+    box.innerHTML = meta + '<p class="sub" style="margin-top:0">' + esc(wkLabel(s.week)) + '　完成 <b class="ok">' + s.done + '</b>／' + items.length + '　跑完一項就點一下打勾。</p><div class="menu">' +
       items.map(x => {
         const d = lineDate(x.t);
         return '<div class="mi' + (x.done ? ' on' : '') + '" data-i="' + x.i + '"><button type="button" class="tk" aria-pressed="' + x.done + '" aria-label="' + (x.done ? "已完成，點一下修改" : "打勾：跑完了") + '">' + (x.done ? "✓" : "") + '</button>' +

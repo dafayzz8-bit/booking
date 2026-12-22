@@ -493,23 +493,44 @@
     if (segs.length === 1 && /\//.test(segs[0])) segs = segs[0].split(/\/(?!\s*km)/i).map(x => x.trim()).filter(Boolean);
     return segs;
   }
-  const isMenuLine = l => (/\d/.test(l) && /(k\b|km|公里|['’′]|分|jog|lsd|wu|cd|st\b|@|×|跑|走)/i.test(l)) || /\s\/\s/.test(l) || /^(休息|rest|off)\b/i.test(l);
+  const isRace = l => /(馬拉松|半馬|全馬|超馬|路跑|接力|越野|鐵人|賽事|基礎期|[（(][^）)]*[）)]\s*$)/.test(l) && !/@/.test(l) && !/\s\/\s/.test(l) && !/[、，,｜|]/.test(l);
+  const isMenuLine = l => !isRace(l) && ((/\d/.test(l) && /(k\b|km|公里|['’′]|分|jog|lsd|wu|cd|st\b|@|×|跑|走)/i.test(l)) || /\s\/\s/.test(l) || /^(全休|休息|停跑|停練|課程日|rest|off)/i.test(l));
   const cleanName = s => s.replace(/^[^\p{L}\p{N}]+/u, "").replace(/[\s:：]+$/, "").trim();
-  // 一行一行看：不是菜單的行是「標題」；菜單前面最近的那一行標題是名字，再前面的是組別
+  // 週菜單寫法不一（斜線前後有沒有空格都有）：統一成「 / 」分開不同天，配速裡的 /KM 不切
+  const canonMenu = t => { const ls = String(t || "").split("\n").map(x => x.trim()).filter(Boolean); return ls.some(l => /^\d{1,2}\/\d{1,2}/.test(l)) ? ls.join("\n") : ls.join(" ").split(/\/(?!\s*km)/i).map(x => x.replace(/\s+/g, " ").trim()).filter(Boolean).join(" / "); };
+  // 一行名字 →［{ name, memo }］：「、」分開多位；「｜」後面、或名字後面空一格的中文（賽後恢復週）是備註
+  function namesOf(label){
+    const cut = label.split(/[｜|]/), tail = cleanName(cut.slice(1).join(" ")), out = [];
+    cut[0].split(/[、，,＆&]/).forEach(tok => {
+      let n = cleanName(tok), memo = "";
+      const sp = n.split(/\s+/);
+      if (sp.length > 1 && !/^[\x20-\x7E]+$/.test(n)) { n = sp[0]; memo = sp.slice(1).join(" "); }
+      if (n) out.push({ name: n, memo: [memo, tail].filter(Boolean).join("；") });
+    });
+    return out;
+  }
+  /* 一行一行看。「-」開頭＝訓練週期；有「馬拉松／（半馬）…」的＝目標賽事；⚠️ 開頭＝上一位的備註；
+     其他不是菜單的行＝名字（可以連續好幾行）；菜單可以接著寫第二行。 */
   function parseBulk(text){
-    const out = []; let labels = [], cur = null, group = "";
+    const out = []; let labels = [], cur = null, race = "", phase = "";
     String(text || "").split("\n").map(x => x.trim()).filter(Boolean).forEach(l => {
+      if (/^[⚠※＊*]/.test(l)) { const last = out[out.length - 1]; if (last && !labels.length) last.memo = [last.memo, cleanName(l)].filter(Boolean).join("；"); cur = null; return; }
+      if (/^[-－—–]/.test(l) && !isMenuLine(l)) { phase = cleanName(l); race = ""; labels = []; cur = null; return; }
       const m = /^([^\d:：]{1,14})[:：]\s*(.+)$/.exec(l);
-      if (m && isMenuLine(m[2]) && cleanName(m[1])) { cur = { group, names: [cleanName(m[1])], text: m[2] }; out.push(cur); labels = []; return; }
-      if (!isMenuLine(l)) { labels.push(cleanName(l)); cur = null; return; }
+      if (m && isMenuLine(m[2]) && cleanName(m[1])) { cur = { race, phase, memo: "", people: namesOf(m[1]), text: m[2] }; out.push(cur); labels = []; return; }
+      if (!isMenuLine(l)) { labels.push(l); cur = null; return; }
       if (!cur) {
         if (!labels.length) return;   // 前面沒有名字的菜單行：不知道是誰的，跳過
-        if (labels.length > 1) group = labels[labels.length - 2];
-        cur = { group, names: labels[labels.length - 1].split(/[、，,＆&]/).map(x => x.trim()).filter(Boolean), text: l }; out.push(cur); labels = [];
+        let nameLabels = labels.filter(x => !isRace(x)); const races = labels.filter(isRace);
+        if (races.length && nameLabels.length) race = cleanName(races[races.length - 1]);
+        else if (!nameLabels.length) nameLabels = [labels[labels.length - 1]];
+        else if (labels.length > 1 && !/[、，,｜|]/.test(labels[0])) { race = cleanName(labels[0]); nameLabels = labels.slice(1); }   // 沒寫「馬拉松」的賽事名：第一行當賽事
+        const people = []; nameLabels.forEach(x => namesOf(x).forEach(p => people.push(p)));
+        cur = { race, phase, memo: "", people, text: l }; out.push(cur); labels = [];
       } else cur.text += "\n" + l;
     });
     const rows = [];
-    out.forEach(e => e.names.forEach(n => rows.push({ group: e.group, name: n, text: e.text })));
+    out.forEach(e => e.people.forEach(p => rows.push({ group: [e.race, e.phase].filter(Boolean).join("・"), race: e.race, phase: e.phase, memo: [p.memo, e.memo].filter(Boolean).join("；"), name: p.name, text: canonMenu(e.text) })));
     return rows;
   }
   const normName = s => String(s || "").toLowerCase().replace(/\s+/g, "");
@@ -527,22 +548,27 @@
   }
   function drawBulk(){
     const B = st.bulk, wk = st.home.week, ok = st.home.students.filter(s => s.st === "已確認");
-    let h = '<h2 style="margin-top:8px">整批貼菜單</h2><p class="sub">把整份週菜單貼上來（組別標題、學員名字、下一行是他的菜單），系統照名字分給每位學員。按「預覽」先看對得對不對，確認後才會發出去。</p>' +
+    let h = '<h2 style="margin-top:8px">整批貼菜單</h2><p class="sub">把整份週菜單貼上來（目標賽事、學員名字、下一行是他的菜單），系統照名字分給每位學員；還沒用 LINE 加入的人會自動加進名單，菜單先存著。按「預覽」先看對得對不對，確認後才會發出去。</p>' +
       '<div class="seg" id="bWk">' + [[wk, "這週 " + wkLabel(wk)], [addDay(wk, 7), "下週 " + wkLabel(addDay(wk, 7))]].map(x => '<button type="button" data-w="' + x[0] + '" aria-pressed="' + (B.week === x[0]) + '">' + x[1] + '</button>').join("") + '</div>' +
       '<textarea id="bTxt" style="min-height:220px;margin-top:8px" placeholder="例如：&#10;🦌名古屋女子馬拉松（全馬）&#10;小美&#10;8K jog / 10&#39; WU 3×3K @7:20/KM R2&#39; jog 10&#39; CD / 週末 16K LSD +6ST&#10;&#10;🐇基礎期&#10;阿德、小華&#10;5K jog +4ST / 週末 50’ LSD">' + esc(B.text) + '</textarea>' +
       '<button class="btn" id="bPrev">預覽</button><p class="sub" id="bMsg"></p>';
     if (B.rows) {
       const used = {}; B.rows.forEach(r => { if (r.key) used[r.key] = (used[r.key] || 0) + 1; });
-      const n = B.rows.filter(r => r.key).length, bad = B.rows.filter(r => r.key && used[r.key] > 1).length, miss = B.rows.filter(r => !r.key && !r.skip).length;
+      const holdN = {}; B.rows.forEach(r => { if (!r.key && !r.skip) holdN[normName(r.name)] = (holdN[normName(r.name)] || 0) + 1; });
+      const known = {}; (st.home.roster || []).forEach(x => { known[normName(x.name)] = true; });
+      const hold = B.rows.filter(r => !r.key && !r.skip).length, dupHold = B.rows.filter(r => !r.key && !r.skip && holdN[normName(r.name)] > 1).length;
+      const n = B.rows.filter(r => r.key).length + hold, bad = B.rows.filter(r => r.key && used[r.key] > 1).length + dupHold, miss = 0;
       const left = ok.filter(s => !used[s.key]);
       h += '<h2>預覽：讀到 ' + B.rows.length + ' 位</h2>' + (B.rows.length ? '' : '<p class="sub err">沒有讀到任何「名字＋菜單」。請確認每位學員的名字自己一行，下一行是菜單。</p>') +
-        B.rows.map((r, i) => '<div class="note brow' + (!r.key && !r.skip ? ' miss' : '') + '" data-i="' + i + '">' + (r.group ? '<div class="sub" style="margin:0">' + esc(r.group) + '</div>' : '') +
-          '<div class="bh"><b>' + esc(r.name) + '</b><span>→</span><select class="bsel"><option value="">' + (r.skip ? "（跳過，不發）" : "（請選學員）") + '</option><option value="_skip"' + (r.skip ? " selected" : "") + '>跳過，不發</option>' +
+        B.rows.map((r, i) => '<div class="note brow' + ((r.key && used[r.key] > 1) || (!r.key && !r.skip && holdN[normName(r.name)] > 1) ? ' miss' : '') + '" data-i="' + i + '">' + (r.group ? '<div class="sub" style="margin:0">' + esc(r.group) + '</div>' : '') +
+          '<div class="bh"><b>' + esc(r.name) + '</b><span>→</span><select class="bsel"><option value=""' + (!r.key && !r.skip ? " selected" : "") + '>還沒加入：先存著</option><option value="_skip"' + (r.skip ? " selected" : "") + '>跳過，不發</option>' +
           ok.map(s => '<option value="' + esc(s.key) + '"' + (s.key === r.key ? " selected" : "") + '>' + esc(s.name || s.line) + (s.cls ? "（" + esc(s.cls) + "）" : "") + '</option>').join("") + '</select></div>' +
-          (!r.key && !r.skip ? '<div class="sub err" style="margin:2px 0 0">對不到學員：請從選單選，或選「跳過」。</div>' : r.key && used[r.key] > 1 ? '<div class="sub err" style="margin:2px 0 0">這位學員出現兩次，請改掉其中一個。</div>' : r.how === "猜的" ? '<div class="sub warn" style="margin:2px 0 0">名字不完全一樣，系統猜的，請確認。</div>' : '') +
+          (!r.key && !r.skip && holdN[normName(r.name)] > 1 ? '<div class="sub err" style="margin:2px 0 0">這個名字出現兩次：請把其中一個改選學員或「跳過」。</div>' : !r.key && !r.skip ? '<div class="sub warn" style="margin:2px 0 0">' + (known[normName(r.name)] ? "名單上有、還沒用 LINE 加入：菜單先存著，他加入並確認後就看得到。" : "新名字：會加進名單，菜單先存著。如果其實是已加入的學員（名字寫法不同），請從選單選他。") + '</div>' : r.key && used[r.key] > 1 ? '<div class="sub err" style="margin:2px 0 0">這位學員出現兩次，請改掉其中一個。</div>' : r.how === "猜的" ? '<div class="sub warn" style="margin:2px 0 0">名字不完全一樣，系統猜的，請確認。</div>' : '') +
+          (r.memo ? '<div class="sub" style="margin:2px 0 0">備註：' + esc(r.memo) + '</div>' : '') +
           menuItems(r.text).map((x, j) => '<div class="sl">' + (j + 1) + '．' + esc(x) + '</div>').join("") + '</div>').join("") +
         (left.length ? '<p class="sub">這份菜單裡沒有的學員（' + left.length + ' 位，' + (B.week === wk ? "這週" : "下週") + '會顯示「還沒有菜單」）：' + esc(left.map(s => s.name || s.line).join("、")) + '</p>' : '') +
         '<button class="btn" id="bSend"' + (n && !bad && !miss ? "" : " disabled") + '>確認發放給 ' + n + ' 位（' + (B.week === wk ? "這週" : "下週") + '）</button>' +
+        (hold ? '<p class="sub">其中 ' + hold + ' 位還沒用 LINE 加入，菜單會先存著。</p>' : '') + (bad ? '<p class="sub err">有 ' + bad + ' 位重複了，請先改掉。</p>' : '') +
         (miss ? '<p class="sub err">還有 ' + miss + ' 位沒對到，請先選學員或選「跳過」。</p>' : '') + '<p class="sub" id="bMsg2"></p>';
     }
     $("main").innerHTML = h;
@@ -558,7 +584,7 @@
       r.skip = sel.value === "_skip"; r.key = r.skip ? "" : sel.value; r.how = r.key ? "手選" : ""; drawBulk();
     };
     if ($("bSend")) $("bSend").onclick = async () => {
-      const list = B.rows.filter(r => r.key).map(r => ({ key: r.key, text: r.text, alias: r.how === "手選" || r.how === "猜的" ? r.name : "" }));
+      const list = B.rows.filter(r => !r.skip).map(r => r.key ? { key: r.key, text: r.text, alias: r.how === "手選" || r.how === "猜的" ? r.name : "", race: r.race, phase: r.phase, memo: r.memo } : { name: r.name, text: r.text, race: r.race, phase: r.phase, memo: r.memo });
       $("bSend").disabled = true; $("bMsg2").className = "sub"; $("bMsg2").textContent = "發放中…";
       try {
         const d = await api("cbulk", { week: B.week, list });
@@ -602,7 +628,7 @@
   }
   function meta(s){
     const c = !st.cls && s.cls ? esc(s.cls) + '・' : '';
-    if (s.st !== "已確認") return c + (s.st === "待確認" ? '<span class="warn">等你確認</span>・LINE：' + esc(s.line) : '已設為不通過');
+    if (s.st !== "已確認") return c + (s.st === "待確認" ? '<span class="warn">等你確認</span>・' + (s.nid ? "選了菜單名單上的名字・" : "") + 'LINE：' + esc(s.line) : '已設為不通過');
     return c + [s.km7 ? '7 天 ' + s.km7 + ' 公里' : '7 天沒跑', s.lastRep && s.lastRep.pain != null ? '痠痛 ' + s.lastRep.pain : '', s.sched ? '菜單 ' + (s.menu || [0, 0])[0] + '/' + (s.menu || [0, 0])[1] : '這週沒菜單'].filter(Boolean).join("・");
   }
   function drawList(){
@@ -614,6 +640,7 @@
     const pend = inCls().filter(s => s.st === "待確認").length;
     $("list").innerHTML =
       (pend ? '<p class="sub warn">' + pend + ' 位等你確認</p>' : '') +
+      ((st.home.roster || []).length ? '<details class="sub" style="margin:6px 0"><summary>菜單名單上還有 ' + st.home.roster.length + ' 位還沒用 LINE 加入</summary>' + esc(st.home.roster.map(x => x.name).join("、")) + '</details>' : '') +
       sorted().map(s => '<button class="stu" data-k="' + esc(s.key) + '" aria-current="' + (s.key === st.cur) + '"><div class="nm">' + esc(s.name || s.line) + '</div><div class="meta">' + meta(s) + '</div></button>').join("");
     $("mSel").innerHTML = '<option value="">選學員（' + inCls().length + ' 位）</option>' + sorted().map(s => '<option value="' + esc(s.key) + '"' + (s.key === st.cur ? ' selected' : '') + '>' + esc((s.st === "待確認" ? "【待確認】" : s.st === "不通過" ? "【不通過】" : "") + (s.name || s.line) + (s.st === "已確認" ? "（" + meta(s).replace(/<[^>]+>/g, "") + "）" : "")) + '</option>').join("");
     $("list").onclick = e => { const b = e.target.closest("[data-k]"); if (b) openStu(b.dataset.k); };
@@ -706,6 +733,7 @@
     const its = s.items || [], nx = st.det.next, pv = st.det.prev || [];
     const tickLine = x => '<div class="sl' + (x.done ? '' : ' past') + '">' + (x.done ? "✓ " : "・ ") + esc(x.t) + (x.done && (x.pain != null || x.note) ? '　<span class="sub">' + esc([x.pain != null ? "痠痛 " + x.pain : "", x.note].filter(Boolean).join("・")) + '</span>' : '') + '</div>';
     $("pane").innerHTML = '<h2 style="margin-top:6px">這週的菜單（' + esc(wkLabel(s.week || st.home.week)) + '）</h2>' +
+      (s.race || s.phase ? '<p class="sub">' + esc([s.race, s.phase].filter(Boolean).join("・")) + '</p>' : '') + (s.memo ? '<p class="sub warn">備註：' + esc(s.memo) + '</p>' : '') +
       (its.length ? '<p class="sub">學員打勾：完成 ' + (s.done || 0) + '／' + its.length + '</p>' + its.map(tickLine).join("") : '<p class="sub">這週還沒有菜單。可以在下面直接寫，或用上面的「整批貼菜單」。</p>') +
       (nx ? '<p class="sub warn">下週（' + esc(wkLabel(nx.week)) + '）的菜單已經發了，到下週一學員頁會自動換上。</p>' : '') +
       '<p class="sub" style="margin-top:14px">修改這位學員這週的菜單。兩種寫法都可以：<br>① 週菜單（不寫日期）：用「 / 」分開不同天的課（斜線前後各空一格），例如<br>8K jog / 10&#39; WU 3×3K @7:20/KM R2&#39; jog 10&#39; CD / 週末 16K LSD +6ST<br>學員頁會整份列出來。<br>② 排日期：一天一行，開頭寫日期，例如 12/24 E 8K，學員頁會標出當天的課。</p>' +
