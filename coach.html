@@ -84,13 +84,13 @@
 <script>
   const LIFF_ID = "2013282114-P5mstRl0";
   const API_URL = "https://script.google.com/macros/s/AKfycbwfS4IYQhiYZJFcBvGQZz0ZS-mcPNXq-BF3nqOHn9cxKnt9-oTzNCfJHNtjFdWdHytaPA/exec";
-  const ERR = { not_coach: "你的教練權限還沒開通。", busy: "現在使用的人比較多，請再按一次。", bad_request: "資料不太對，請重新整理再試。", auth: "LINE 身分驗證沒有通過，請重新打開。", busy_new: "今天申請的人太多了，請明天再試。", sched_long: "課表最多 4000 字，請刪掉已經過去的週次再存。", sched_conflict: "另一位教練剛剛改過這份課表。" };
+  const ERR = { bad_class: "這個班別不在清單裡，請重新整理。", not_coach: "你的教練權限還沒開通。", busy: "現在使用的人比較多，請再按一次。", bad_request: "資料不太對，請重新整理再試。", auth: "LINE 身分驗證沒有通過，請重新打開。", busy_new: "今天申請的人太多了，請明天再試。", sched_long: "課表最多 4000 字，請刪掉已經過去的週次再存。", sched_conflict: "另一位教練剛剛改過這份課表。" };
   const FREQ = ["一週1次", "一週2次", "一週3次", "一週4次", "一週5次", "每天"];
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
   const pad2 = n => String(n).padStart(2, "0");
   const errText = d => ERR[d && d.error] || "發生錯誤，請稍後再試。";
-  const st = { home: null, cur: "", det: null, tab: "rec", draft: [], gl: null, filter: "", noteKind: "給學員", flash: "" };
+  const st = { home: null, cur: "", det: null, tab: "rec", draft: [], gl: null, filter: "", cls: "", noteKind: "給學員", flash: "" };
 
   async function api(action, extra){
     const idToken = liff.getIDToken();
@@ -135,8 +135,9 @@
     const d = await api("coach");
     if (!d.ok) { $("app").innerHTML = '<p class="sub err" style="padding:0 20px">' + esc(errText(d)) + '</p>'; return; }
     st.home = d;
-    $("app").innerHTML = '<div style="padding:0 20px;max-width:320px"><input class="in" id="flt" placeholder="找學員（名字或 LINE 名稱）" style="margin:6px 0 4px"></div><div class="mobsel"><select id="mSel"></select></div><div class="wrap"><nav class="list" id="list"></nav><main class="main" id="main"></main></div>';
+    $("app").innerHTML = '<div class="seg" id="clsF" style="padding:4px 20px 0;margin:8px 0 2px"></div><div style="padding:0 20px;max-width:320px"><input class="in" id="flt" placeholder="找學員（名字或 LINE 名稱）" style="margin:6px 0 4px"></div><div class="mobsel"><select id="mSel"></select></div><div class="wrap"><nav class="list" id="list"></nav><main class="main" id="main"></main></div>';
     $("flt").value = st.filter;
+    $("clsF").onclick = e => { const b = e.target.closest("[data-c]"); if (!b) return; st.cls = b.dataset.c; drawList(); };
     $("flt").addEventListener("input", e => { if (e.isComposing) return; st.filter = e.target.value; drawList(); });   // 注音選字中先不篩
     $("flt").addEventListener("compositionend", e => { st.filter = e.target.value; drawList(); });
     drawList();
@@ -144,21 +145,31 @@
     if (keep) openStu(keep.key); else $("main").innerHTML = '<p class="sub">' + (d.students.length ? '選一位學員。' : '還沒有跑班學員。學員在學員頁填名字後，會出現在這裡等你確認。') + '</p>';
   }
   const order = s => (s.st === "待確認" ? "0" : s.st === "已確認" ? "1" : "2") + (s.lastRep ? s.lastRep.at : s.lastRun || "");
+  // 班別篩選：""＝全部、"_none"＝還沒分班
+  const inCls = () => st.home.students.filter(s => !st.cls || (st.cls === "_none" ? !s.cls : s.cls === st.cls));
+  function drawCls(){
+    const all = st.home.students, cl = st.home.classes || [], none = all.filter(s => !s.cls).length;
+    if (st.cls && st.cls !== "_none" && cl.indexOf(st.cls) < 0) st.cls = "";
+    const btn = (c, label, n) => '<button data-c="' + esc(c) + '" aria-pressed="' + (st.cls === c) + '">' + esc(label) + ' ' + n + '</button>';
+    $("clsF").innerHTML = btn("", "全部", all.length) + cl.map(c => btn(c, c, all.filter(s => s.cls === c).length)).join("") + (none ? btn("_none", "未分班", none) : "");
+  }
   function sorted(){
     const f = st.filter.trim();
-    return st.home.students.filter(s => !f || (s.name + s.line).indexOf(f) >= 0)
+    return inCls().filter(s => !f || (s.name + s.line).indexOf(f) >= 0)
       .sort((a, b) => order(a).charAt(0) !== order(b).charAt(0) ? order(a).localeCompare(order(b)) : (b.lastRep ? b.lastRep.at : b.lastRun || "").localeCompare(a.lastRep ? a.lastRep.at : a.lastRun || ""));
   }
   function meta(s){
-    if (s.st !== "已確認") return s.st === "待確認" ? '<span class="warn">等你確認</span>・LINE：' + esc(s.line) : '已設為不通過';
-    return [s.km7 ? '7 天 ' + s.km7 + ' 公里' : '7 天沒跑', s.lastRep && s.lastRep.pain != null ? '痠痛 ' + s.lastRep.pain : '', s.sched ? '' : '沒課表'].filter(Boolean).join("・");
+    const c = !st.cls && s.cls ? esc(s.cls) + '・' : '';
+    if (s.st !== "已確認") return c + (s.st === "待確認" ? '<span class="warn">等你確認</span>・LINE：' + esc(s.line) : '已設為不通過');
+    return c + [s.km7 ? '7 天 ' + s.km7 + ' 公里' : '7 天沒跑', s.lastRep && s.lastRep.pain != null ? '痠痛 ' + s.lastRep.pain : '', s.sched ? '' : '沒課表'].filter(Boolean).join("・");
   }
   function drawList(){
-    const pend = st.home.students.filter(s => s.st === "待確認").length;
+    drawCls();
+    const pend = inCls().filter(s => s.st === "待確認").length;
     $("list").innerHTML =
       (pend ? '<p class="sub warn">' + pend + ' 位等你確認</p>' : '') +
       sorted().map(s => '<button class="stu" data-k="' + esc(s.key) + '" aria-current="' + (s.key === st.cur) + '"><div class="nm">' + esc(s.name || s.line) + '</div><div class="meta">' + meta(s) + '</div></button>').join("");
-    $("mSel").innerHTML = '<option value="">選學員（' + st.home.students.length + ' 位）</option>' + sorted().map(s => '<option value="' + esc(s.key) + '"' + (s.key === st.cur ? ' selected' : '') + '>' + esc((s.st === "待確認" ? "【待確認】" : s.st === "不通過" ? "【不通過】" : "") + (s.name || s.line) + (s.st === "已確認" ? "（" + meta(s).replace(/<[^>]+>/g, "") + "）" : "")) + '</option>').join("");
+    $("mSel").innerHTML = '<option value="">選學員（' + inCls().length + ' 位）</option>' + sorted().map(s => '<option value="' + esc(s.key) + '"' + (s.key === st.cur ? ' selected' : '') + '>' + esc((s.st === "待確認" ? "【待確認】" : s.st === "不通過" ? "【不通過】" : "") + (s.name || s.line) + (s.st === "已確認" ? "（" + meta(s).replace(/<[^>]+>/g, "") + "）" : "")) + '</option>').join("");
     $("list").onclick = e => { const b = e.target.closest("[data-k]"); if (b) openStu(b.dataset.k); };
     $("mSel").onchange = e => { if (e.target.value) openStu(e.target.value); };
   }
@@ -175,15 +186,17 @@
     catch (e) { $("main").innerHTML = '<p class="sub err">' + esc(e.message) + '</p>'; return; }
     renderStu();
   }
+  const clsSel = (id, cur) => '<select id="' + id + '" style="max-width:300px"><option value="">未分班</option>' + (st.home.classes || []).map(c => '<option' + (c === cur ? ' selected' : '') + '>' + esc(c) + '</option>').join("") + '</select>';
   function renderConfirm(s){
     $("main").innerHTML = '<p class="hello" style="font-size:20px">' + esc(s.name) + '</p><p class="sub">LINE 名稱：' + esc(s.line) + '・確認碼 ' + esc(s.key.slice(1)) + '</p>' +
       (s.st === "待確認" ? '<p class="sub">這位學員在學員頁填了名字，確認是跑班學員後，他才能記錄跑步、看到課表。</p>' : '<p class="sub">這位已設為不通過。</p>') +
       '<label class="sub" for="cfName">名字（可以修正）</label><input id="cfName" class="in" maxlength="20" value="' + esc(s.name) + '" style="max-width:300px">' +
+      '<label class="sub" for="cfCls" style="display:block;margin-top:10px">班別（可以修正）</label>' + clsSel("cfCls", s.cls) +
       '<div><button class="btn" id="cfYes">確認是跑班學員</button> ' + (s.st === "待確認" ? '<button class="btn danger" id="cfNo">不是跑班學員</button>' : '') + '</div><p class="sub err" id="cfMsg"></p>';
     const go = async yes => {
       const btns = ["cfYes", "cfNo"].map($).filter(Boolean); btns.forEach(b => b.disabled = true); $("cfMsg").className = "sub"; $("cfMsg").textContent = "處理中…";
       try {
-        const d = await api("cconfirm", { key: s.key, yes, name: $("cfName").value.trim() }); if (!d.ok) throw new Error(errText(d));
+        const d = await api("cconfirm", { key: s.key, yes, name: $("cfName").value.trim(), cls: $("cfCls").value }); if (!d.ok) throw new Error(errText(d));
         st.home.students = d.students;
         if (yes) st.flash = d.notice === "ok" ? "已確認，也用官方 LINE 通知學員了。" : d.notice === "skip" ? "已確認。學員沒加官方 LINE 好友，收不到通知，請直接在 LINE 告訴他。" : d.notice ? "已確認。這次沒有傳出 LINE 通知，請直接在 LINE 告訴學員。" : "已確認。";
         drawList(); if (st.cur === s.key) openStu(s.key);
@@ -201,17 +214,24 @@
     const lp = (d.pains || []).find(p => p.pain != null);
     const flash = st.flash; st.flash = "";
     $("main").innerHTML = (flash ? '<p class="sub ok">' + esc(flash) + '</p>' : '') + '<p class="hello" style="font-size:22px">' + esc(s.name) + '</p><p class="sub">LINE：' + esc(s.line) + '</p>' +
+      '<div style="display:flex;gap:8px;align-items:center;margin-top:6px"><span class="sub" style="margin:0">班別</span>' + clsSel("stCls", s.cls) + '<span class="sub" id="clsMsg" style="margin:0"></span></div>' +
       '<div class="figs"><div class="fig"><b>' + (Math.round(km7 * 10) / 10) + '</b><span>最近 7 天公里</span></div><div class="fig"><b>' + (lp ? lp.pain : "–") + '</b><span>最近痠痛' + (lp ? '（' + esc(String(lp.at).slice(5, 10)) + '）' : '') + '</span></div><div class="fig"><b>' + Object.keys(d.watched || {}).length + '</b><span>看過的跟練影片</span></div></div>' +
       '<div class="seg" id="stTabs" style="margin-top:18px">' + TABS.map(t => '<button data-t="' + t[0] + '" aria-pressed="' + (st.tab === t[0]) + '">' + t[1] + '</button>').join("") + '</div><div id="pane"></div>';
+    $("stCls").onchange = async e => {
+      const key = st.cur, v = e.target.value; e.target.disabled = true; $("clsMsg").textContent = "儲存中…";
+      try { const d = await api("cclass", { key, cls: v }); if (!d.ok) throw new Error(errText(d)); st.home.students = d.students; st.home.classes = d.classes; drawList(); if (st.cur === key && $("clsMsg")) { $("clsMsg").className = "sub ok"; $("clsMsg").textContent = "已改成" + (v || "未分班"); } }
+      catch (err) { if ($("clsMsg")) { $("clsMsg").className = "sub err"; $("clsMsg").textContent = err.message; } }
+      if ($("stCls")) $("stCls").disabled = false;
+    };
     $("stTabs").onclick = e => { const b = e.target.closest("[data-t]"); if (!b) return; st.tab = b.dataset.t; renderStu(); };
     ({ rec: paneRec, sched: paneSched, hw: paneHw, note: paneNote })[st.tab]();
   }
   function trendSvg(p){
     p = p.filter(x => x.pain != null).slice(0, 30).reverse(); const n = p.length; if (n < 2) return '';
     const W = 560, H = 140, L = 24, B = 18, x = k => L + k * (W - L - 8) / (n - 1), y = v => 8 + (10 - v) * (H - B - 8) / 10;
-    return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" style="max-width:640px" role="img" aria-label="痠痛變化">' + [0, 5, 10].map(v => '<line x1="' + L + '" x2="' + (W - 4) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#e6e4dc"/><text x="' + (L - 6) + '" y="' + (y(v) + 4) + '" font-size="11" text-anchor="end" fill="#6b6f76">' + v + '</text>').join("") +
-      '<polyline fill="none" stroke="#2f6f4f" stroke-width="2" points="' + p.map((q, k) => x(k) + "," + y(q.pain)).join(" ") + '"/>' + p.map((q, k) => '<circle cx="' + x(k) + '" cy="' + y(q.pain) + '" r="3" fill="#2f6f4f"><title>' + esc(String(q.at).slice(5, 16) + "：" + q.pain) + '</title></circle>').join("") +
-      '<text x="' + L + '" y="' + (H - 3) + '" font-size="11" fill="#6b6f76">' + esc(String(p[0].at).slice(5, 10)) + '</text><text x="' + (W - 4) + '" y="' + (H - 3) + '" font-size="11" text-anchor="end" fill="#6b6f76">' + esc(String(p[n - 1].at).slice(5, 10)) + '</text></svg>';
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" style="max-width:640px" role="img" aria-label="痠痛變化">' + [0, 5, 10].map(v => '<line x1="' + L + '" x2="' + (W - 4) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#E0E6F2"/><text x="' + (L - 6) + '" y="' + (y(v) + 4) + '" font-size="11" text-anchor="end" fill="#64708F">' + v + '</text>').join("") +
+      '<polyline fill="none" stroke="#2F5199" stroke-width="2" points="' + p.map((q, k) => x(k) + "," + y(q.pain)).join(" ") + '"/>' + p.map((q, k) => '<circle cx="' + x(k) + '" cy="' + y(q.pain) + '" r="3" fill="#2F5199"><title>' + esc(String(q.at).slice(5, 16) + "：" + q.pain) + '</title></circle>').join("") +
+      '<text x="' + L + '" y="' + (H - 3) + '" font-size="11" fill="#64708F">' + esc(String(p[0].at).slice(5, 10)) + '</text><text x="' + (W - 4) + '" y="' + (H - 3) + '" font-size="11" text-anchor="end" fill="#64708F">' + esc(String(p[n - 1].at).slice(5, 10)) + '</text></svg>';
   }
   function paneRec(){
     const d = st.det, runs = d.runs || [], pains = d.pains || [];

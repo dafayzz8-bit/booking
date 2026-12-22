@@ -163,6 +163,7 @@
     bad_pain: "請選痠痛／疼痛程度（0–10）。",
     not_linked: "還沒對應到你的學員資料，請在 LINE 跟廢廢說。",
     bad_name: "請填上名字。",
+    bad_class: "請選你在哪一班。",
     run_rejected: "這個 LINE 帳號沒有對應到跑班學員，請在 LINE 跟教練說。",
     run_not_ok: "教練還沒確認你的跑班資料，確認後就能記錄。",
     bad_run: "距離只要填數字（例如 5 或 5.5，最多 100 公里），時間至少要填分鐘。",
@@ -292,7 +293,7 @@
       } catch (err) { msg.textContent = err.message; btn.disabled = false; btn.textContent = "送出回報"; }
     });
   }
-  const footHtml = () => '<p class="sub" style="opacity:.5;font-size:12px">版本 1223e</p><p class="sub" style="margin-top:28px">還沒加官方 LINE 好友？<a href="https://line.me/R/ti/p/@643qgvvt">點這裡加好友</a>，才收得到預約確認通知。</p><p class="sub"><a href="privacy.html">隱私權政策</a>：這個小網頁收集哪些資料、怎麼使用。</p>';
+  const footHtml = () => '<p class="sub" style="opacity:.5;font-size:12px">版本 1223f</p><p class="sub" style="margin-top:28px">還沒加官方 LINE 好友？<a href="https://line.me/R/ti/p/@643qgvvt">點這裡加好友</a>，才收得到預約確認通知。</p><p class="sub"><a href="privacy.html">隱私權政策</a>：這個小網頁收集哪些資料、怎麼使用。</p>';
 
   /* ---------- 分頁：我的訓練（跑班）／跟練影片／一對一預約 ---------- */
   const TABS = [["run", "我的訓練"], ["gl", "跟練影片"], ["one", "一對一預約"]];
@@ -315,27 +316,31 @@
     const r = runOf();
     if (!r.st) {
       $body.innerHTML = '<p class="msg">有意思跑步訓練班的學員，先填上你的名字。教練確認後，這裡就能看到你的課表、記錄跑步、看功課。</p>' +
-        '<label class="f" for="rjName">名字（跟教練平常叫你的一樣）</label><input id="rjName" class="in" maxlength="20" autocomplete="name">' +
+        '<label class="f" for="rjName">名字（跟教練平常叫你的一樣）</label><input id="rjName" class="in" maxlength="20" autocomplete="name" value="' + esc(r.name || "") + '">' +
+        ((r.classes || []).length ? '<label class="f">你在哪一班？</label><div class="seg" id="rjCls">' + r.classes.map(c => '<button type="button" data-c="' + esc(c) + '" aria-pressed="' + (c === r.cls) + '">' + esc(c) + '</button>').join("") + '</div>' : '') +
         '<label class="chk"><input type="checkbox" id="rjOk"> 我同意把我的跑步紀錄、功課回報、痠痛程度、看過的影片存起來，給跑班教練們追蹤我的狀況。<a href="privacy.html" target="_blank">隱私權政策</a></label>' +
         '<p class="sub">這是跑班學員用的；只約一對一的話不用填，直接到「一對一預約」。</p>' +
         '<button class="btn" type="button" id="rjSend">送出</button><p class="sub err" id="rjMsg"></p>' + footHtml();
+      let cls = r.cls || "";
+      if ($("rjCls")) $("rjCls").addEventListener("click", e => { const b = e.target.closest("[data-c]"); if (!b) return; cls = b.dataset.c; $("rjCls").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); });
       $("rjSend").addEventListener("click", async () => {
         const name = $("rjName").value.trim(), msg = $("rjMsg"), btn = $("rjSend");
         if (!name) { msg.textContent = "請填上名字。"; return; }
+        if ($("rjCls") && !cls) { msg.textContent = "請選你在哪一班。"; return; }
         if (!$("rjOk").checked) { msg.textContent = "請先勾選同意。"; return; }
         btn.disabled = true; btn.textContent = "送出中…"; msg.textContent = "";
-        try { const d = await api("runjoin", { name, consent: true }); if (!d.ok) throw new Error(errText(d)); render(d); }
+        try { const d = await api("runjoin", { name, cls, consent: true }); if (!d.ok) throw new Error(errText(d)); render(d); }
         catch (err) { msg.textContent = err.message; btn.disabled = false; btn.textContent = "送出"; }
       });
       return;
     }
     if (r.st === "待確認") {
-      $body.innerHTML = '<p class="msg">已經送出了，等教練確認（名字：' + esc(r.name) + '）。</p>' +
+      $body.innerHTML = '<p class="msg">已經送出了，等教練確認（名字：' + esc(r.name) + (r.cls ? '・' + esc(r.cls) : '') + '）。</p>' +
         '<p class="sub">教練確認後，官方 LINE 會傳訊息通知你，再打開這一頁就能看到課表和紀錄。<br>還沒加官方 LINE 好友的話，<a href="https://line.me/R/ti/p/@643qgvvt">先點這裡加好友</a>才收得到通知。</p>' +
-        '<p class="sub">名字填錯了？<button type="button" class="tlink" id="rjRedo">重新填寫</button></p>' +
+        '<p class="sub">名字或班別填錯了？<button type="button" class="tlink" id="rjRedo">重新填寫</button></p>' +
         '<button class="btn" type="button" id="goGl">先去看跟練影片</button>' + footHtml();
       $("goGl").addEventListener("click", () => { st.tab = "gl"; showTab(); window.scrollTo(0, 0); });
-      $("rjRedo").addEventListener("click", () => { st.me.run = { st: "" }; renderRun(); });
+      $("rjRedo").addEventListener("click", () => { st.me.run = { st: "", name: r.name, cls: r.cls, classes: r.classes }; renderRun(); });
       return;
     }
     if (r.st !== "已確認") { $body.innerHTML = '<p class="msg">這個 LINE 帳號沒有對應到跑班學員。</p><p class="sub">如果有誤，請在 LINE 跟教練說。</p>' + footHtml(); return; }
@@ -435,10 +440,10 @@
     const W = 320, H = 120, L = 22, B = 18, n = p.length;
     const x = k => L + (n === 1 ? 0 : k * (W - L - 8) / (n - 1)), y = v => 8 + (10 - v) * (H - B - 8) / 10;
     box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="最近 ' + n + ' 次痠痛分數">' +
-      [0, 5, 10].map(v => '<line x1="' + L + '" x2="' + (W - 4) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#e6e4dc"/><text x="' + (L - 6) + '" y="' + (y(v) + 4) + '" font-size="10" text-anchor="end" fill="#6b6f76">' + v + '</text>').join("") +
-      '<polyline fill="none" stroke="#2f6f4f" stroke-width="2" points="' + p.map((q, k) => x(k) + "," + y(q.pain)).join(" ") + '"/>' +
-      p.map((q, k) => '<circle cx="' + x(k) + '" cy="' + y(q.pain) + '" r="3" fill="#2f6f4f"><title>' + esc(String(q.at).slice(5, 10) + "：" + q.pain) + '</title></circle>').join("") +
-      '<text x="' + L + '" y="' + (H - 4) + '" font-size="10" fill="#6b6f76">' + esc(String(p[0].at).slice(5, 10)) + '</text><text x="' + (W - 4) + '" y="' + (H - 4) + '" font-size="10" text-anchor="end" fill="#6b6f76">' + esc(String(p[n - 1].at).slice(5, 10)) + '</text></svg>' +
+      [0, 5, 10].map(v => '<line x1="' + L + '" x2="' + (W - 4) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#E0E6F2"/><text x="' + (L - 6) + '" y="' + (y(v) + 4) + '" font-size="10" text-anchor="end" fill="#64708F">' + v + '</text>').join("") +
+      '<polyline fill="none" stroke="#2F5199" stroke-width="2" points="' + p.map((q, k) => x(k) + "," + y(q.pain)).join(" ") + '"/>' +
+      p.map((q, k) => '<circle cx="' + x(k) + '" cy="' + y(q.pain) + '" r="3" fill="#2F5199"><title>' + esc(String(q.at).slice(5, 10) + "：" + q.pain) + '</title></circle>').join("") +
+      '<text x="' + L + '" y="' + (H - 4) + '" font-size="10" fill="#64708F">' + esc(String(p[0].at).slice(5, 10)) + '</text><text x="' + (W - 4) + '" y="' + (H - 4) + '" font-size="10" text-anchor="end" fill="#64708F">' + esc(String(p[n - 1].at).slice(5, 10)) + '</text></svg>' +
       '<p class="sub">最近一次：' + esc(p[n - 1].pain) + '（0 = 完全不會，10 = 非常痛）</p>';
   }
 
