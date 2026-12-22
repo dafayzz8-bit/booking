@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>跑班教練頁</title>
+<style>
+  :root { --ink:#1f2328; --sub:#6b6f76; --line:#e6e4dc; --accent:#2f6f4f; --accent-soft:#e7f0ea; --bg:#fafaf7; --warn:#9a5b00; --err:#b42318; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; margin: 0; color: var(--ink); background: var(--bg); -webkit-text-size-adjust: 100%; }
+  header { padding: 20px 20px 8px; }
+  h1 { font-size: 15px; font-weight: 600; color: var(--sub); margin: 0 0 4px; letter-spacing: .04em; }
+  .hello { font-size: 22px; font-weight: 700; margin: 0; }
+  h2 { font-size: 13px; font-weight: 600; color: var(--sub); letter-spacing: .06em; margin: 28px 0 6px; }
+  .sub { color: var(--sub); font-size: 14px; line-height: 1.6; margin: 6px 0 0; }
+  .err { color: var(--err); } .ok { color: var(--accent); } .warn { color: var(--warn); }
+  .wrap { display: grid; grid-template-columns: 300px 1fr; min-height: calc(100vh - 80px); }
+  .list { border-right: 1px solid var(--line); padding: 8px 12px 40px 20px; overflow-y: auto; max-height: calc(100vh - 80px); position: sticky; top: 0; }
+  .main { padding: 8px 24px 60px; min-width: 0; }
+  .in, select, textarea { box-sizing: border-box; width: 100%; font: inherit; font-size: 16px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); }
+  textarea { resize: vertical; min-height: 80px; line-height: 1.6; }
+  .stu { display: block; width: 100%; text-align: left; font: inherit; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 10px 6px; cursor: pointer; color: var(--ink); }
+  .stu[aria-current="true"] { background: var(--accent-soft); }
+  .stu .nm { font-size: 16px; font-weight: 600; }
+  .stu .meta { font-size: 13px; color: var(--sub); margin-top: 2px; }
+  .tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; margin-left: 6px; font-weight: 500; }
+  .seg { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 4px; }
+  .seg button { font: inherit; font-size: 14px; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn { font: inherit; font-size: 15px; font-weight: 600; padding: 11px 18px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; cursor: pointer; margin-top: 12px; }
+  .btn.ghost { background: #fff; color: var(--ink); border: 1px solid var(--line); font-weight: 500; }
+  .btn.danger { background: #fff; color: var(--err); border: 1px solid var(--line); font-weight: 500; }
+  .btn:disabled { opacity: .45; }
+  .figs { display: flex; gap: 28px; flex-wrap: wrap; margin-top: 6px; }
+  .fig b { display: block; font-size: 28px; color: var(--accent); line-height: 1.2; }
+  .fig span { font-size: 13px; color: var(--sub); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--sub); font-weight: 500; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .note { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .note .nt { font-size: 15px; line-height: 1.7; white-space: pre-wrap; }
+  .note .who { font-size: 13px; color: var(--sub); margin-top: 2px; display: flex; gap: 10px; align-items: center; }
+  .x { font: inherit; font-size: 13px; background: none; border: 0; color: var(--err); cursor: pointer; padding: 0; }
+  .item { display: grid; grid-template-columns: 1fr 70px 70px 120px 28px; gap: 6px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .item .nm { font-size: 15px; }
+  .item input, .item select { font-size: 14px; padding: 7px 8px; }
+  .pick { max-height: 260px; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; background: #fff; margin-top: 6px; }
+  .pick button { display: block; width: 100%; text-align: left; font: inherit; font-size: 14px; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 8px 10px; cursor: pointer; color: var(--ink); }
+  .pick button small { color: var(--sub); margin-left: 6px; }
+  .mobsel { display: none; }
+  @media (max-width: 760px) {
+    .wrap { display: block; }
+    .list { display: none; }
+    .mobsel { display: block; padding: 0 20px; }
+    .main { padding: 8px 20px 60px; }
+    .item { grid-template-columns: 1fr 56px 56px; }
+    .item .fq { grid-column: 1 / 3; } .item .x { justify-self: end; }
+  }
+</style>
+</head>
+<body>
+<header><h1>跑班教練頁</h1><p class="hello" id="hello">正在連線 LINE…</p></header>
+<div id="app"></div>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js" charset="utf-8"></script>
+<script>
+  const LIFF_ID = "2013282114-P5mstRl0";
+  const API_URL = "https://script.google.com/macros/s/AKfycbwfS4IYQhiYZJFcBvGQZz0ZS-mcPNXq-BF3nqOHn9cxKnt9-oTzNCfJHNtjFdWdHytaPA/exec";
+  const ERR = { not_coach: "你的教練權限還沒開通。", busy: "現在使用的人比較多，請再按一次。", bad_request: "資料不太對，請重新整理再試。", auth: "LINE 身分驗證沒有通過，請重新打開。", busy_new: "今天申請的人太多了，請明天再試。" };
+  const FREQ = ["一週1次", "一週2次", "一週3次", "一週4次", "一週5次", "每天"];
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+  const pad2 = n => String(n).padStart(2, "0");
+  const errText = d => ERR[d && d.error] || "發生錯誤，請稍後再試。";
+  const st = { home: null, cur: "", det: null, tab: "rec", draft: [], gl: null, filter: "" };
+
+  async function api(action, extra){
+    const idToken = liff.getIDToken();
+    if (!idToken) throw new Error("沒有拿到 LINE 登入資訊");
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 30000);
+    try {
+      const res = await fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(Object.assign({ action, idToken }, extra || {})), signal: ctl.signal });
+      return JSON.parse(await res.text());
+    } catch (e) { console.error(action, e); throw new Error("網路有點慢，請再試一次。"); }
+    finally { clearTimeout(timer); }
+  }
+  const paceOf = (km, sec) => { if (!(km > 0 && sec > 0)) return ""; const p = Math.round(sec / km); return Math.floor(p / 60) + "'" + pad2(p % 60) + '"'; };
+  const durOf = sec => { const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60; return (h ? h + ":" + pad2(m) : m) + ":" + pad2(s); };
+  const dayStr = d => { const t = new Date(d.getTime()); return t.getFullYear() + "-" + pad2(t.getMonth() + 1) + "-" + pad2(t.getDate()); };
+
+  /* ---------- 開頁：確認是不是教練 ---------- */
+  async function start(){
+    let d;
+    try { d = await api("coachhello"); } catch (e) { $("hello").textContent = "暫時連不上"; $("app").innerHTML = '<p class="sub" style="padding:0 20px">' + esc(e.message) + '</p>'; return; }
+    if (!d.ok) { $("hello").textContent = "暫時連不上"; $("app").innerHTML = '<p class="sub err" style="padding:0 20px">' + esc(errText(d)) + '</p>'; return; }
+    if (!d.coach) { renderApply(d.applied); return; }
+    $("hello").textContent = d.name + "，你好";
+    try { st.gl = await (await fetch("gl-data.json", { cache: "no-cache" })).json(); } catch (e) { st.gl = { videos: [], folders: [] }; }
+    await loadHome();
+  }
+  function renderApply(applied){
+    $("hello").textContent = "教練權限";
+    $("app").innerHTML = '<div style="padding:0 20px;max-width:460px">' + (applied
+      ? '<p class="sub">已經送出申請，等廢廢開通。開通後重新打開這一頁。</p>'
+      : '<p class="sub">這一頁只有跑班教練能用。填上你的名字申請，廢廢開通後就能看到學員資料。</p><label class="sub" for="cName">教練名字</label><input id="cName" class="in" maxlength="20"><button class="btn" id="cApply">申請</button><p class="sub err" id="cMsg"></p>') + '</div>';
+    if (applied) return;
+    $("cApply").onclick = async () => {
+      const name = $("cName").value.trim(); if (!name) { $("cMsg").textContent = "請填名字。"; return; }
+      $("cApply").disabled = true;
+      try { const d = await api("coachhello", { name }); if (!d.ok) throw new Error(errText(d)); renderApply(true); }
+      catch (e) { $("cMsg").textContent = e.message; $("cApply").disabled = false; }
+    };
+  }
+
+  /* ---------- 學員清單 ---------- */
+  async function loadHome(){
+    const d = await api("coach");
+    if (!d.ok) { $("app").innerHTML = '<p class="sub err" style="padding:0 20px">' + esc(errText(d)) + '</p>'; return; }
+    st.home = d;
+    $("app").innerHTML = '<div class="mobsel"><select id="mSel"></select></div><div class="wrap"><nav class="list" id="list"></nav><main class="main" id="main"></main></div>';
+    drawList();
+    const keep = d.students.find(s => s.key === st.cur);
+    if (keep) openStu(keep.key); else $("main").innerHTML = '<p class="sub">' + (d.students.length ? '選一位學員。' : '還沒有跑班學員。學員在學員頁填名字後，會出現在這裡等你確認。') + '</p>';
+  }
+  const order = s => (s.st === "待確認" ? "0" : s.st === "已確認" ? "1" : "2") + (s.lastRep ? s.lastRep.at : s.lastRun || "");
+  function sorted(){
+    const f = st.filter.trim();
+    return st.home.students.filter(s => !f || (s.name + s.line).indexOf(f) >= 0)
+      .sort((a, b) => order(a).charAt(0) !== order(b).charAt(0) ? order(a).localeCompare(order(b)) : (b.lastRep ? b.lastRep.at : b.lastRun || "").localeCompare(a.lastRep ? a.lastRep.at : a.lastRun || ""));
+  }
+  function meta(s){
+    if (s.st !== "已確認") return s.st === "待確認" ? '<span class="warn">等你確認</span>・LINE：' + esc(s.line) : '已設為不通過';
+    return [s.km7 ? '7 天 ' + s.km7 + ' 公里' : '7 天沒跑', s.lastRep && s.lastRep.pain != null ? '痠痛 ' + s.lastRep.pain : '', s.sched ? '' : '沒課表'].filter(Boolean).join("・");
+  }
+  function drawList(){
+    const pend = st.home.students.filter(s => s.st === "待確認").length;
+    $("list").innerHTML = '<input class="in" id="flt" placeholder="找學員" value="' + esc(st.filter) + '" style="margin:6px 0 4px">' +
+      (pend ? '<p class="sub warn">' + pend + ' 位等你確認</p>' : '') +
+      sorted().map(s => '<button class="stu" data-k="' + esc(s.key) + '" aria-current="' + (s.key === st.cur) + '"><div class="nm">' + esc(s.name || s.line) + (s.one ? '<span class="tag ok">一對一</span>' : '') + '</div><div class="meta">' + meta(s) + '</div></button>').join("");
+    $("mSel").innerHTML = '<option value="">選學員（' + st.home.students.length + ' 位）</option>' + sorted().map(s => '<option value="' + esc(s.key) + '"' + (s.key === st.cur ? ' selected' : '') + '>' + esc((s.st === "待確認" ? "【待確認】" : "") + (s.name || s.line)) + '</option>').join("");
+    $("list").onclick = e => { const b = e.target.closest("[data-k]"); if (b) openStu(b.dataset.k); };
+    $("flt").oninput = e => { st.filter = e.target.value; const pos = e.target.selectionStart; drawList(); $("flt").focus(); $("flt").setSelectionRange(pos, pos); };
+    $("mSel").onchange = e => { if (e.target.value) openStu(e.target.value); };
+  }
+  const stuOf = k => st.home.students.find(s => s.key === k);
+
+  /* ---------- 單一學員 ---------- */
+  async function openStu(key){
+    if (st.cur !== key) st.draft = [];
+    st.cur = key; st.det = null; drawList();
+    const s = stuOf(key);
+    if (s.st !== "已確認") { renderConfirm(s); return; }
+    $("main").innerHTML = '<p class="sub">讀取中…</p>';
+    try { const d = await api("cstu", { key }); if (!d.ok) throw new Error(errText(d)); if (st.cur !== key) return; st.det = d; }
+    catch (e) { $("main").innerHTML = '<p class="sub err">' + esc(e.message) + '</p>'; return; }
+    renderStu();
+  }
+  function renderConfirm(s){
+    $("main").innerHTML = '<p class="hello" style="font-size:20px">' + esc(s.name) + '</p><p class="sub">LINE 名稱：' + esc(s.line) + '・確認碼 ' + esc(s.key.slice(1)) + '</p>' +
+      (s.st === "待確認" ? '<p class="sub">這位學員在學員頁填了名字，確認是跑班學員後，他才能記錄跑步、看到課表。</p>' : '<p class="sub">這位已設為不通過。</p>') +
+      '<label class="sub" for="cfName">名字（可以修正）</label><input id="cfName" class="in" maxlength="20" value="' + esc(s.name) + '" style="max-width:300px">' +
+      '<div><button class="btn" id="cfYes">確認是跑班學員</button> ' + (s.st === "待確認" ? '<button class="btn danger" id="cfNo">不是跑班學員</button>' : '') + '</div><p class="sub err" id="cfMsg"></p>';
+    const go = async yes => {
+      try { const d = await api("cconfirm", { key: s.key, yes, name: $("cfName").value.trim() }); if (!d.ok) throw new Error(errText(d)); st.home.students = d.students; drawList(); openStu(s.key); }
+      catch (e) { $("cfMsg").textContent = e.message; }
+    };
+    $("cfYes").onclick = () => go(true);
+    if ($("cfNo")) $("cfNo").onclick = () => { if (confirm("確定這位不是跑班學員？")) go(false); };
+  }
+  const TABS = [["rec", "紀錄"], ["sched", "課表"], ["hw", "功課"], ["note", "筆記"]];
+  function renderStu(){
+    const s = stuOf(st.cur), d = st.det;
+    const wk = new Date(); wk.setDate(wk.getDate() - 6); const from = dayStr(wk);
+    const runs = d.runs || [], km7 = runs.filter(x => x.d >= from).reduce((a, x) => a + x.km, 0);
+    const lp = (d.pains || []).find(p => p.pain != null);
+    $("main").innerHTML = '<p class="hello" style="font-size:22px">' + esc(s.name) + (s.one ? '<span class="tag ok">一對一</span>' : '') + '</p><p class="sub">LINE：' + esc(s.line) + '</p>' +
+      '<div class="figs"><div class="fig"><b>' + (Math.round(km7 * 10) / 10) + '</b><span>最近 7 天公里</span></div><div class="fig"><b>' + (lp ? lp.pain : "–") + '</b><span>最近痠痛' + (lp ? '（' + esc(String(lp.at).slice(5, 10)) + '）' : '') + '</span></div><div class="fig"><b>' + Object.keys(d.watched || {}).length + '</b><span>看過的跟練影片</span></div></div>' +
+      '<div class="seg" id="stTabs" style="margin-top:18px">' + TABS.map(t => '<button data-t="' + t[0] + '" aria-pressed="' + (st.tab === t[0]) + '">' + t[1] + '</button>').join("") + '</div><div id="pane"></div>';
+    $("stTabs").onclick = e => { const b = e.target.closest("[data-t]"); if (!b) return; st.tab = b.dataset.t; renderStu(); };
+    ({ rec: paneRec, sched: paneSched, hw: paneHw, note: paneNote })[st.tab]();
+  }
+  function trendSvg(p){
+    p = p.filter(x => x.pain != null).slice(0, 30).reverse(); const n = p.length; if (n < 2) return '';
+    const W = 560, H = 140, L = 24, B = 18, x = k => L + k * (W - L - 8) / (n - 1), y = v => 8 + (10 - v) * (H - B - 8) / 10;
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" style="max-width:640px" role="img" aria-label="痠痛變化">' + [0, 5, 10].map(v => '<line x1="' + L + '" x2="' + (W - 4) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#e6e4dc"/><text x="' + (L - 6) + '" y="' + (y(v) + 4) + '" font-size="11" text-anchor="end" fill="#6b6f76">' + v + '</text>').join("") +
+      '<polyline fill="none" stroke="#2f6f4f" stroke-width="2" points="' + p.map((q, k) => x(k) + "," + y(q.pain)).join(" ") + '"/>' + p.map((q, k) => '<circle cx="' + x(k) + '" cy="' + y(q.pain) + '" r="3" fill="#2f6f4f"><title>' + esc(String(q.at).slice(5, 16) + "：" + q.pain) + '</title></circle>').join("") +
+      '<text x="' + L + '" y="' + (H - 3) + '" font-size="11" fill="#6b6f76">' + esc(String(p[0].at).slice(5, 10)) + '</text><text x="' + (W - 4) + '" y="' + (H - 3) + '" font-size="11" text-anchor="end" fill="#6b6f76">' + esc(String(p[n - 1].at).slice(5, 10)) + '</text></svg>';
+  }
+  function paneRec(){
+    const d = st.det, runs = d.runs || [], pains = d.pains || [];
+    const vids = Object.keys(d.watched || {}).sort((a, b) => String(d.watched[b]).localeCompare(String(d.watched[a])));
+    const vname = id => { const v = (st.gl.videos || []).find(x => x[0] === id); return v ? v[2] : id; };
+    $("pane").innerHTML = '<h2>痠痛變化</h2>' + (trendSvg(pains) || '<p class="sub">回報少於 2 次。</p>') +
+      '<h2>功課回報</h2>' + (pains.length ? '<table><tr><th>時間</th><th class="n">痠痛</th><th>做了</th><th>留言</th></tr>' + pains.slice(0, 20).map(p => '<tr><td>' + esc(String(p.at).slice(5, 16)) + '</td><td class="n">' + esc(p.pain == null ? "–" : p.pain) + '</td><td>' + esc(p.done) + '</td><td>' + esc(p.note) + '</td></tr>').join("") + '</table>' : '<p class="sub">還沒有回報。</p>') +
+      '<h2>跑步紀錄</h2>' + (runs.length ? '<table><tr><th>日期</th><th class="n">公里</th><th class="n">時間</th><th class="n">配速</th><th>類型</th><th>感覺</th></tr>' + runs.slice(0, 40).map(x => '<tr><td>' + esc(x.d.slice(5)) + '</td><td class="n">' + esc(x.km) + '</td><td class="n">' + esc(durOf(x.sec)) + '</td><td class="n">' + esc(paceOf(x.km, x.sec)) + '</td><td>' + esc(x.type) + '</td><td>' + esc(x.note) + '</td></tr>').join("") + '</table>' : '<p class="sub">還沒有跑步紀錄。</p>') +
+      '<h2>看過的跟練影片</h2>' + (vids.length ? vids.map(id => '<div class="sub">' + esc(vname(id)) + '・' + esc(String(d.watched[id]).slice(5, 10)) + '</div>').join("") : '<p class="sub">還沒看過。</p>');
+  }
+  function paneSched(){
+    const s = st.det.sched || {};
+    $("pane").innerHTML = '<p class="sub">一天一行，開頭寫日期，例如：<br>12/24 E 8K<br>12/26 I 1K×5（休 2 分）<br>學員頁會標出當天的課。</p>' +
+      '<textarea id="sTxt" style="min-height:260px;margin-top:10px">' + esc(s.text) + '</textarea>' +
+      '<button class="btn" id="sSave">儲存課表</button><p class="sub" id="sMsg">' + (s.at ? esc(s.by) + ' 更新於 ' + esc(s.at) : '') + '</p>';
+    $("sSave").onclick = async () => {
+      $("sSave").disabled = true;
+      try { const d = await api("csched", { key: st.cur, text: $("sTxt").value }); if (!d.ok) throw new Error(errText(d)); st.det.sched = d.sched; stuOf(st.cur).sched = !!d.sched.text.trim(); drawList(); $("sMsg").className = "sub ok"; $("sMsg").textContent = "存好了，學員重新打開學員頁就看得到。"; }
+      catch (e) { $("sMsg").className = "sub err"; $("sMsg").textContent = e.message; }
+      $("sSave").disabled = false;
+    };
+  }
+  /* 功課：從動作庫和跟練影片挑，填組數、每組、頻率 */
+  function pool(){
+    const lib = (st.home.lib || []).map(x => ({ n: x.n, u: x.u, c: x.c || "動作庫" }));
+    const fold = {}; (st.gl.folders || []).forEach(f => fold[f.k] = f.name);
+    const gl = (st.gl.videos || []).map(v => ({ n: v[2], u: "https://drive.google.com/file/d/" + v[3] + "/view", c: "跟練・" + (fold[v[1]] || "") }));
+    return lib.concat(gl);
+  }
+  function paneHw(){
+    const cur = st.det.hw;
+    $("pane").innerHTML = '<h2>目前的功課</h2>' + (cur && cur.items.length ? cur.items.map(x => '<div class="sub">' + esc(x.n) + '　' + esc([x.s, x.f].filter(Boolean).join("・")) + '</div>').join("") + '<p class="sub">派出時間 ' + esc(cur.at) + '</p><button class="btn ghost" id="hCopy">複製到下面修改</button>' : '<p class="sub">還沒有派功課。</p>') +
+      '<h2>新的功課</h2><div id="hItems"></div><input class="in" id="hFind" placeholder="搜尋動作或影片，點一下加入" style="margin-top:10px"><div class="pick" id="hPick"></div>' +
+      '<button class="btn" id="hSend">派出功課</button><p class="sub" id="hMsg">派出後會用官方 LINE 傳給學員（學員要先加好友）。舊的功課會換成新的。</p>';
+    drawItems(); drawPick("");
+    if ($("hCopy")) $("hCopy").onclick = () => { st.draft = cur.items.map(x => { const m = /^(\d+)組×(.+)$/.exec(x.s || ""); return { n: x.n, u: x.u, sets: m ? m[1] : "", reps: m ? m[2] : (x.s || ""), f: x.f || "一週3次" }; }); drawItems(); };
+    $("hFind").oninput = e => drawPick(e.target.value.trim());
+    $("hPick").onclick = e => { const b = e.target.closest("[data-i]"); if (!b) return; const p = st.pick[Number(b.dataset.i)]; st.draft.push({ n: p.n, u: p.u, sets: "3", reps: "10", f: "一週3次" }); drawItems(); };
+    $("hSend").onclick = async () => {
+      if (!st.draft.length) { $("hMsg").className = "sub err"; $("hMsg").textContent = "先加入至少一個動作。"; return; }
+      const items = st.draft.map(x => ({ n: x.n, u: x.u, s: (x.sets ? x.sets + "組×" : "") + (x.reps || ""), f: x.f }));
+      $("hSend").disabled = true;
+      try { const d = await api("chw", { key: st.cur, items }); if (!d.ok) throw new Error(errText(d)); st.det.hw = d.hw; st.draft = []; paneHw(); $("hMsg").className = "sub ok"; $("hMsg").textContent = "派出了，5 分鐘內會用官方 LINE 傳給學員。"; }
+      catch (e) { $("hMsg").className = "sub err"; $("hMsg").textContent = e.message; $("hSend").disabled = false; }
+    };
+  }
+  function drawItems(){
+    $("hItems").innerHTML = st.draft.length ? st.draft.map((x, k) => '<div class="item" data-k="' + k + '"><div class="nm">' + esc(x.n) + '</div><input class="in" data-f="sets" value="' + esc(x.sets) + '" placeholder="組" inputmode="numeric" aria-label="組數"><input class="in" data-f="reps" value="' + esc(x.reps) + '" placeholder="每組" aria-label="每組次數或秒數"><select class="fq" data-f="f">' + FREQ.map(f => '<option' + (f === x.f ? ' selected' : '') + '>' + f + '</option>').join("") + '</select><button class="x" data-rm="' + k + '" aria-label="移除">✕</button></div>').join("") : '<p class="sub">還沒加入動作。</p>';
+    $("hItems").oninput = $("hItems").onchange = e => { const r = e.target.closest("[data-k]"), f = e.target.dataset.f; if (r && f) st.draft[Number(r.dataset.k)][f] = e.target.value; };
+    $("hItems").onclick = e => { const b = e.target.closest("[data-rm]"); if (b) { st.draft.splice(Number(b.dataset.rm), 1); drawItems(); } };
+  }
+  function drawPick(q){
+    st.pick = pool().filter(p => !q || (p.n + p.c).indexOf(q) >= 0).slice(0, 60);
+    $("hPick").innerHTML = st.pick.map((p, i) => '<button data-i="' + i + '">' + esc(p.n) + '<small>' + esc(p.c) + '</small></button>').join("") || '<p class="sub" style="padding:8px">找不到。動作庫可以在試算表「動作庫」分頁新增。</p>';
+  }
+  function paneNote(){
+    const notes = st.det.notes || [];
+    $("pane").innerHTML = '<div class="seg" id="nKind"><button data-v="給學員" aria-pressed="true">給學員看的重點</button><button data-v="教練評估" aria-pressed="false">教練評估（學員看不到）</button></div>' +
+      '<textarea id="nTxt" maxlength="1500" placeholder="例如：這次處理了右小腿，這週輕鬆跑為主，間歇先停一次"></textarea><button class="btn" id="nSave">新增</button><p class="sub" id="nMsg"></p>' +
+      ['給學員', '教練評估'].map(k => '<h2>' + (k === '給學員' ? '給學員看的重點' : '教練評估（學員看不到）') + '</h2>' + (notes.filter(n => n.kind === k).map(n => '<div class="note"><div class="nt">' + esc(n.text) + '</div><div class="who">' + esc(n.by) + '・' + esc(String(n.at).slice(0, 16)) + '<button class="x" data-del="' + esc(n.id) + '">刪除</button></div></div>').join("") || '<p class="sub">還沒有。</p>')).join("");
+    let kind = "給學員";
+    $("nKind").onclick = e => { const b = e.target.closest("[data-v]"); if (!b) return; kind = b.dataset.v; $("nKind").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); };
+    $("nSave").onclick = async () => {
+      const text = $("nTxt").value.trim(); if (!text) return;
+      $("nSave").disabled = true;
+      try { const d = await api("cnote", { key: st.cur, kind, text }); if (!d.ok) throw new Error(errText(d)); st.det.notes = d.notes; paneNote(); $("nMsg").className = "sub ok"; $("nMsg").textContent = kind === "給學員" ? "存好了，學員在學員頁看得到。" : "存好了，只有教練看得到。"; }
+      catch (e) { $("nMsg").className = "sub err"; $("nMsg").textContent = e.message; $("nSave").disabled = false; }
+    };
+    $("pane").onclick = async e => {
+      const b = e.target.closest("[data-del]"); if (!b || !confirm("刪除這則筆記？")) return;
+      try { const d = await api("cnotedel", { key: st.cur, id: b.dataset.del }); if (!d.ok) throw new Error(errText(d)); st.det.notes = d.notes; paneNote(); }
+      catch (err) { alert(err.message); }
+    };
+  }
+
+  liff.init({ liffId: LIFF_ID })
+    .then(() => { if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; } start(); })
+    .catch(e => { console.error(e); $("hello").textContent = "LINE 登入沒有成功，請重新打開。"; });
+</script>
+</body>
+</html>
