@@ -249,8 +249,8 @@
     }
     catch (e) {   // 傳不出去不影響預約，但要讓學員知道
       console.error("sendMessages", e);
-      const c = String((e && (e.code || e.message)) || "");
-      return /403|permission|scope|FORBIDDEN/i.test(c) ? "（LINE 訊息沒傳出去：需要重新授權，請關掉小網頁再打開一次，畫面出現時按「許可」）" : "（LINE 訊息沒傳出去，預約已經送出，不影響）";
+      const c = String((e && [e.code, e.message].filter(Boolean).join(" ")) || "");
+      return /403|permission|scope|FORBIDDEN/i.test(c) ? "（LINE 訊息沒傳出去：需要重新授權，請關掉小網頁再打開一次，畫面出現時按「許可」）" : "（LINE 訊息沒傳出去，預約已經送出，不影響）［" + (c.slice(0, 80) || "未知") + "］";   // 暫時顯示錯誤代碼，查出原因後拿掉
     }
   }
   function bindForm(){
