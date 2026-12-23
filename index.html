@@ -154,13 +154,34 @@
   .pb .pbt { font-family: var(--num); font-size: 30px; font-weight: 700; line-height: 1.2; }
   .pb .what { font-size: 13px; color: var(--sub); overflow-wrap: anywhere; line-height: 1.5; margin-top: 2px; }
   .pbflash { background: var(--sun-soft); border-radius: 14px; padding: 10px 14px; font-weight: 700; margin: 0 0 10px; }
+  /* 1223z：捲到某一塊時不被上面的分頁列蓋住、長網址換行、成功訊息綠色、連結與按鈕好按 */
+  :root { --good: #1E7B46; --good-soft: #DDEFE3; }
+  body { max-width: 720px; margin: 0 auto; }
+  #body * { scroll-margin-top: 76px; }
+  .rp, .what, .sl, .ans, .note .nt, .ev .evt, .bk .when, .msg, .sub, .pw, summary { overflow-wrap: anywhere; }
+  .ok, .st-ok { color: var(--good); }
+  .st-ok { font-weight: 700; }
+  .evtag.good, .pbflash { background: var(--good-soft); color: #1E5C38; }
+  .chk { align-items: flex-start; line-height: 1.6; }
+  .chk input { flex: none; margin-top: 3px; }
+  .chk > span { flex: 1; min-width: 0; }
+  .sub a, .msg a, .chk a, .ans a, .note a, .evinfo a { color: var(--accent); font-weight: 700; text-decoration: underline; overflow-wrap: anywhere; }
+  .tlink { display: inline-block; padding: 6px; }
+  .link { min-height: 36px; padding: 6px 14px; }
+  .btn:disabled { opacity: 1; background: #A9B4CC; cursor: default; }
+  .sl.past { opacity: 1; }
+  .pk { width: 34px; height: 34px; margin-right: 10px; border-radius: 9px; border: 2px solid var(--accent); background: #fff; color: #fff; font-size: 18px; font-weight: 700; line-height: 1; padding: 0; vertical-align: middle; cursor: pointer; }
+  .pk[aria-pressed="true"] { background: var(--accent); }
+  .todo { margin: 6px 0 2px; }
+  .todo .chip { background: var(--sun-soft); border-color: var(--sun); border-radius: 12px; text-align: left; }
+  table.abbr th { white-space: nowrap; vertical-align: top; }
 </style>
 </head>
 <body>
   <h1>有意思學員頁</h1>
   <p class="hello" id="hello">正在連線 LINE…</p>
   <div class="tabs" id="tabs" role="tablist"></div>
-  <div id="body"></div>
+  <div id="body"><p class="sub">讀取中…</p></div>
   <div class="pop" id="pop" hidden role="dialog" aria-modal="true" aria-labelledby="popTtl">
     <div class="box">
       <div class="mark" aria-hidden="true">✓</div>
@@ -212,25 +233,33 @@
     bad_run: "距離只要填數字（例如 5 或 5.5，最多 100 公里），時間至少要填分鐘。",
     run_date: "日期只能選今天或 60 天內的日子。",
     run_limit: "今天已經記了 20 筆跑步，明天再記。",
+    tick_limit: "今天打勾和修改太多次了，明天再繼續。",
     hw_changed: "功課剛剛換新了，畫面已經更新，請重新勾選再送出。",
     ev_gone: "找不到這場團練，畫面已經更新。", ev_off: "這場團練已經取消了。", ev_closed: "回覆已經截止了，要改請在 LINE 跟教練說。", ev_guests: "攜伴最多 5 位。", ev_limit: "今天改太多次了，明天再改。",
     race_no: "教練確認你的資料後，就能記成績。", race_name: "請填賽事名稱。", race_date: "請選比賽日期（今天或以前）。", race_km: "請填這場比賽幾公里（只填數字）。", race_time: "完賽時間看起來不太對，請確認時、分、秒有沒有填錯。",
-    race_gone: "找不到這筆成績，可能剛剛被刪掉了，畫面已經更新。", race_full: "成績已經記到上限了，請先刪掉不需要的。", race_limit: "今天記太多筆了，明天再記。"
+    race_gone: "找不到這筆成績，可能剛剛被刪掉了，畫面已經更新。", race_full: "成績已經記到上限了，請先刪掉不需要的。", race_limit: "今天記太多筆了，明天再記。",
+    day_time: "請填幾點睡和幾點起床。", day_sleep: "睡眠時間看起來不太對（要在 30 分鐘到 16 小時之間），請確認幾點睡和幾點起床有沒有填反。", day_score: "睡眠分數請填 0 到 100 的整數，沒有可以留空。", day_tired: "請選現在覺得多累（1–10）。", day_agree: "請先勾選同意，才能送出回報。", day_limit: "今天改太多次了，明天再填。"
   };
   const $hello = document.getElementById("hello"), $body = document.getElementById("body");
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
   const $ = id => document.getElementById(id);
   const st = { type: "恢復", loc: "", hours: 1, days: [], date: "", time: "", busy: false, me: null };
 
-  function fail(text){
+  function fail(text, expired){
     if (text) console.error(text);   // 技術細節只留在 console，不給學員看
-    $hello.textContent = "暫時連不上";
-    $body.innerHTML = '<p class="msg err">網路有點慢，沒有讀到資料。</p><button class="btn" type="button" id="failRetry">再試一次</button><p class="sub">一直不行的話，直接在 LINE 跟廢廢說。</p>';
-    $("failRetry").addEventListener("click", () => location.reload());
+    $hello.textContent = expired ? "LINE 登入過期了" : "暫時連不上";
+    $body.innerHTML = expired ? '<p class="msg err">' + ERR.expired + '</p>' : '<p class="msg err">網路有點慢，沒有讀到資料。</p><button class="btn" type="button" id="failRetry">再試一次</button><p class="sub">一直不行的話，直接在 LINE 跟廢廢說。</p>';
+    if ($("failRetry")) $("failRetry").addEventListener("click", () => location.reload());
   }
-
   // 只有「讀取」會自動重試；送出預約、取消不自動重送（避免網路慢時送兩次）
+  // 讀取以外的動作（送出、打勾、取消…）都算「學員自己改了東西」：正在送、或剛送完時，背景重新讀到的舊資料不能蓋掉畫面
+  const READS = { me: 1, slots: 1, rnames: 1, hwopen: 1, watch: 1 };
   async function api(action, extra, tries){
+    if (READS[action]) return apiRaw(action, extra, tries);
+    st.mut = (st.mut || 0) + 1; st.inflight = (st.inflight || 0) + 1;
+    try { return await apiRaw(action, extra, tries); } finally { st.inflight--; st.mut++; }
+  }
+  async function apiRaw(action, extra, tries){
     tries = tries == null ? (action === "me" || action === "slots" ? 2 : 1) : tries;
     const idToken = liff.getIDToken();
     if (!idToken) throw new Error("沒有拿到 LINE 登入資訊");
@@ -246,7 +275,7 @@
       if (out && out.error === "auth" && relogin()) return new Promise(() => {});
       return out;
     } catch (err) {
-      if (tries > 1) { await new Promise(r => setTimeout(r, 1200)); return api(action, extra, tries - 1); }
+      if (tries > 1) { await new Promise(r => setTimeout(r, 1200)); return apiRaw(action, extra, tries - 1); }
       console.error(action, err);
       throw new Error("網路有點慢，請再試一次。");   // 給學員看的一律是白話
     } finally { if (timer) clearTimeout(timer); }
@@ -255,26 +284,76 @@
   function tokenExpired(){ try { const t = liff.getDecodedIDToken(); return !!(t && t.exp && t.exp * 1000 - Date.now() < 60000); } catch (e) { return false; } }
   const errText = d => ERR[d && d.error] || "發生錯誤，請稍後再試。";
   // 登入過期時：在 LINE 裡只能請學員重開；在一般瀏覽器可以直接重新登入。正在填的內容先存起來，回來後放回去
-  const DRAFT_IDS = ["rKm", "rH", "rM", "rS", "rNote", "hwNote", "fNote", "fAddr", "rjName"];
   function relogin(){
     try {
       if (liff.isInClient()) return false;
       if (Date.now() - Number(sessionStorage.getItem("relog") || 0) < 60000) return false;   // 剛剛才重新登入過還是不行：不要一直繞
-      const v = {}; DRAFT_IDS.forEach(id => { const el = document.getElementById(id); if (el && el.value) v[id] = el.value; });
-      if (Object.keys(v).length || !sessionStorage.getItem("draft")) sessionStorage.setItem("draft", JSON.stringify(v));   // 畫面是空的就不要蓋掉之前存的
+      stash();
       sessionStorage.setItem("relog", String(Date.now()));
       liff.logout(); liff.login({ redirectUri: location.href });
       return true;
     } catch (e) { return false; }
   }
-  function restoreDraft(){
+  /* ---------- 填到一半的內容：整頁重畫、切分頁、切到背景再回來、重新載入，都盡量留著 ----------
+     有 id 的欄位、課前課後問卷、功課的勾選和痠痛分數都會記下來，重畫後放回去；只放回「有填東西」的，空白不會蓋掉畫面上的預設值。
+     今天的身體狀況、團練回覆、菜單的痠痛心得各自有自己的草稿（st.dayDraft、st.evEdit、st.tickDraft）。 */
+  const DR = {};
+  const DR_GROUPS = "#hwPain, #rjCls, .qa .pain, .qa .seg";
+  const drKey = el => {
+    if (el.id) return /^(dy|fLoc$|fChat$)/.test(el.id) ? "" : "#" + el.id;
+    const qa = el.closest && el.closest(".qa");
+    if (qa && el.dataset && el.dataset.k) return "qa:" + qa.dataset.kind + ":" + qa.dataset.id + ":" + el.dataset.k;
+    if (qa && el.classList.contains("qaOk")) return "qa:" + qa.dataset.kind + ":" + qa.dataset.id + ":ok";
+    if (el.classList && el.classList.contains("hwDone")) return "hwDone:" + el.value;
+    return "";
+  };
+  function drSave(root){
+    root = root || $body;
+    root.querySelectorAll("input, select, textarea").forEach(el => { const k = drKey(el); if (k) DR[k] = el.type === "checkbox" ? (el.checked ? "1" : "") : el.value; });
+    root.querySelectorAll(DR_GROUPS).forEach(g => { const k = drKey(g); if (k) DR["g" + k] = String(Array.from(g.querySelectorAll("button")).findIndex(b => b.getAttribute("aria-pressed") === "true")); });
+    root.querySelectorAll("details[id]").forEach(d => { if (!/^dy/.test(d.id)) DR["d#" + d.id] = d.open ? "1" : ""; });
+  }
+  function drLoad(root){
+    root = root || $body;
+    root.querySelectorAll("details[id]").forEach(d => { if (DR["d#" + d.id] === "1") d.open = true; });
+    root.querySelectorAll("input, select, textarea").forEach(el => {
+      const k = drKey(el), v = k ? DR[k] : ""; if (!v) return;
+      if (el.type === "checkbox") { if (!el.checked) { el.checked = true; el.dispatchEvent(new Event("change", { bubbles: true })); } return; }
+      if (el.value !== v) { el.value = v; el.dispatchEvent(new Event("input", { bubbles: true })); }
+    });
+    root.querySelectorAll(DR_GROUPS).forEach(g => { const k = drKey(g), v = k ? DR["g" + k] : ""; if (!v || !(Number(v) >= 0)) return; const b = g.querySelectorAll("button")[Number(v)]; if (b && b.getAttribute("aria-pressed") !== "true") b.click(); });
+  }
+  // 送出成功後：那張表單記下來的草稿丟掉（不然切分頁回來又會出現）
+  const drDrop = (...pre) => Object.keys(DR).forEach(k => { if (pre.some(p => k.indexOf(p) === 0 || k.indexOf("g" + p) === 0)) delete DR[k]; });
+  // 要重新載入之前（LINE 登入過期）：把草稿放到 sessionStorage，載回來後 15 分鐘內還能放回去
+  function stash(){
+    if (!st.me) return;
     try {
-      const v = JSON.parse(sessionStorage.getItem("draft") || "null"); if (!v) return;
-      sessionStorage.removeItem("draft");
-      Object.keys(v).forEach(id => { const el = document.getElementById(id); if (el) { el.value = v[id]; el.dispatchEvent(new Event("input")); } });
+      drSave();
+      sessionStorage.setItem("stash", JSON.stringify({ at: Date.now(), DR, ev: st.evEdit || {}, day: st.dayDraft || null, dayEdit: !!st.dayEdit, tk: st.tickDraft || null, tkOpen: st.tickOpen == null ? null : st.tickOpen, tab: st.tab, date: st.date, time: st.time, type: st.type, loc: st.loc, hours: st.hours }));
     } catch (e) {}
   }
-
+  function unstash(){
+    try {
+      const s = JSON.parse(sessionStorage.getItem("stash") || "null");
+      sessionStorage.removeItem("stash");
+      if (!s || Date.now() - s.at > 15 * 60000) return;
+      Object.assign(DR, s.DR || {});
+      st.evEdit = s.ev || {}; st.dayDraft = s.day || null; st.dayEdit = !!s.dayEdit; st.tickDraft = s.tk || null; st.tickOpen = s.tkOpen;
+      if (s.tab) st.tab = s.tab;
+      if (s.type && LOCS[s.type]) { st.type = s.type; st.loc = s.loc || ""; st.hours = Number(s.hours) || 1; st.date = s.date || ""; st.time = s.time || ""; }
+    } catch (e) {}
+  }
+  // 提示文字：欄位還在畫面上就直接顯示並捲到看得到；送出途中切到別的分頁，就等回來時再顯示
+  const seen = el => { try { if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest" }); } catch (e) {} };
+  const LATE = {};
+  const setMsg = (el, cls, text) => { el.classList.remove("err", "ok"); if (cls) el.classList.add(cls); el.textContent = text; };
+  const say = (id, cls, text) => { const el = $(id); if (el) { setMsg(el, cls, text); if (text) seen(el); } else if (text) LATE[id] = [cls, text]; };
+  function lateShow(){ Object.keys(LATE).forEach(id => { const el = $(id); if (el) { setMsg(el, LATE[id][0], LATE[id][1]); delete LATE[id]; } }); }
+  // 說明文字裡的網址變成可以點的連結（只認 https）
+  const rich = s => esc(s).replace(/https:\/\/(?:(?!&quot;|&#39;|&lt;|&gt;)[^\s<>"'`\\）)、，。])+/g, u => '<a href="' + u + '" target="_blank" rel="noopener">' + u + '</a>');
+  // 時、分、秒的欄位：空白算 0；不是 0 到上限的整數就回 NaN
+  const intIn = (id, max) => { const el = $(id); if (!el) return 0; if (el.validity && el.validity.badInput) return NaN; const v = String(el.value).trim(); if (v === "") return 0; return /^\d+$/.test(v) && Number(v) <= max ? Number(v) : NaN; };
   function dLabel(date){ const [y,m,d] = date.split("-").map(Number); const w = new Date(y, m-1, d).getDay(); return m + "/" + d + "（" + WEEK[w] + "）"; }
   function endOf(time, hours){ const [h,m] = time.split(":").map(Number); const t = h*60 + m + Math.round(hours*60); return String(Math.floor(t/60)).padStart(2,"0") + ":" + String(t%60).padStart(2,"0"); }
   const typeName = t => t === "訓練" ? "肌力訓練" : "運動恢復";
@@ -299,7 +378,7 @@
   function renderOne(d){
     const mineHtml = (d.bookings || []).length ? '<h2>我的預約</h2><div id="mine"></div>' : '';
     if (d.status === "new" || d.status === "pending") {   // 第一次打開（或綁定被解除）：先選身分，選完就能預約
-      $body.innerHTML = '<p class="msg">歡迎！先選一下你的身分，選完就可以直接預約時段。</p>' + idHtml(true) + mineHtml + priceHtml() + footHtml();
+      $body.innerHTML = '<p class="msg">' + (runOk() ? '要約一對一，先確認一下身分，確認完就可以直接預約時段。' : '歡迎！先選一下你的身分，選完就可以直接預約時段。') + '</p>' + idHtml(true) + mineHtml + priceHtml() + footHtml();
       bindId(); bindMine();
       return;
     }
@@ -308,16 +387,19 @@
       bindMine();
       return;
     }
+    const hasHw = !!(d.linked && d.hw && d.hw.cur), hasMap = !!(d.one && d.one.map);
     $body.innerHTML =
       idHtml(false) +
+      (hasHw || hasMap ? '<div class="times" id="jump" style="margin-top:10px">' + (hasHw ? '<button type="button" class="chip" data-go="hwTop">我的功課 ↓</button>' : '') + (hasMap ? '<button type="button" class="chip" data-go="oneMap">我的緊繃圖 ↓</button>' : '') + '<button type="button" class="chip" data-go="bookTop">預約時段 ↓</button></div>' : '') +
       '<h2>剩餘堂數</h2><div id="plans"></div>' +
       '<h2>我的預約</h2><div id="mine"></div><div id="oneBox"></div>' +
-      '<h2>預約時段</h2>' + formHtml() +
-      (d.linked && d.hw && d.hw.cur ? '<h2>我的功課</h2><div id="hw"></div>' : '') +
+      '<h2 id="bookTop">預約時段</h2>' + formHtml() +
+      (hasHw ? '<h2 id="hwTop">我的功課</h2><div id="hw"></div>' : d.linked ? '<h2>我的功課</h2><p class="sub">目前沒有功課。廢廢派了之後會出現在這裡。</p>' : '') +
       '<div id="oneMap"></div>' +
       (!runOk() && d.races ? pbHtml() : '') +
       pastHtml() + priceHtml() + footHtml();
-    renderPlans(); bindMine(); bindForm(); bindId(); loadSlots(); renderHw("one"); renderOneBox(); renderPb();
+    if ($("jump")) $("jump").onclick = e => { const b = e.target.closest("[data-go]"), t = b && $(b.dataset.go); if (t) t.scrollIntoView({ block: "start", behavior: "smooth" }); };
+    renderPlans(); bindMine(); bindForm(); bindId(); loadSlots(true); renderHw("one"); renderOneBox(); renderPb();
   }
   /* ---------- 人體圖（自己畫的簡化人形）＋緊繃筆畫：座標 x、y 都是 0–1000，畫在 500×1000 的圖上 ---------- */
   const BODY_VIEWS = [["f", "正面"], ["b", "背面"], ["s", "側面"]];
@@ -367,18 +449,20 @@
   function qaFormHtml(kind, b, a, consent){
     const q = QA[kind]; a = a || {};
     return '<div class="qa" data-kind="' + kind + '" data-id="' + esc(b.id) + '">' + q.fields.map(f => {
-      const k = f[0], v = a[k];
-      if (f[1] === "pain") return '<label class="f">' + f[2] + '</label><div class="pain" data-k="' + k + '">' + Array.from({ length: 11 }, (_, n) => '<button type="button" aria-pressed="' + (v === n) + '" data-v="' + n + '">' + n + '</button>').join("") + '</div>';
-      if (f[1] === "pick") return '<label class="f">' + f[2] + '</label><div class="seg" data-k="' + k + '">' + f[3].map(o => '<button type="button" aria-pressed="' + (v === o) + '" data-v="' + o + '">' + o + '</button>').join("") + '</div>';
-      if (f[1] === "area") return '<label class="f">' + f[2] + '</label><textarea data-k="' + k + '" maxlength="' + f[4] + '" placeholder="' + esc(f[3]) + '">' + esc(v || "") + '</textarea>';
-      return '<label class="f">' + f[2] + '</label><input type="text" data-k="' + k + '" maxlength="' + f[4] + '" placeholder="' + esc(f[3]) + '" value="' + esc(v || "") + '">';
+      const k = f[0], v = a[k], lab = esc(f[2]);
+      if (f[1] === "pain") return '<label class="f">' + f[2] + '</label><div class="pain" data-k="' + k + '" role="group" aria-label="' + lab + '">' + Array.from({ length: 11 }, (_, n) => '<button type="button" aria-pressed="' + (v === n) + '" data-v="' + n + '">' + n + '</button>').join("") + '</div><div class="scale"><span>完全不會</span><span>非常不舒服</span></div>';
+      if (f[1] === "pick") return '<label class="f">' + f[2] + '</label><div class="seg" data-k="' + k + '" role="group" aria-label="' + lab + '">' + f[3].map(o => '<button type="button" aria-pressed="' + (v === o) + '" data-v="' + o + '">' + o + '</button>').join("") + '</div>';
+      if (f[1] === "area") return '<label class="f">' + f[2] + '</label><textarea data-k="' + k + '" maxlength="' + f[4] + '" aria-label="' + lab + '" placeholder="' + esc(f[3]) + '">' + esc(v || "") + '</textarea>';
+      return '<label class="f">' + f[2] + '</label><input type="text" data-k="' + k + '" maxlength="' + f[4] + '" aria-label="' + lab + '" placeholder="' + esc(f[3]) + '" value="' + esc(v || "") + '">';
     }).join("") +
-      (consent ? '' : '<label class="chk"><input type="checkbox" class="qaOk"> 我同意把這些身體狀況的回報存起來，給廢廢安排課程和追蹤狀況。<a href="privacy.html" target="_blank">隱私權政策</a></label>') +
-      '<button class="btn" type="button" data-send="1">' + q.btn + '</button><p class="sub qaMsg"></p></div>';
+      (consent ? '' : '<label class="chk"><input type="checkbox" class="qaOk"><span>我同意把這些身體狀況的回報存起來，給廢廢安排課程和追蹤狀況。<a href="privacy.html" target="_blank" rel="noopener">隱私權政策</a></span></label>') +
+      '<p class="sub qaMsg" id="qaMsg:' + kind + ':' + esc(b.id) + '" role="status"></p><button class="btn" type="button" data-send="1" style="margin-top:10px">' + q.btn + '</button></div>';
   }
   function renderOneBox(){
     const box = $("oneBox"); if (!box) return;
     const o = st.me.one, mapBox = $("oneMap"); if (!o) { box.innerHTML = ""; if (mapBox) mapBox.innerHTML = ""; return; }
+    if (box.firstChild) drSave(box);   // 另一份問卷填到一半：重畫後放回去
+    if (st.qaSent) { drDrop(st.qaSent); st.qaSent = ""; }
     let h = "", mh = "";
     // 問卷平常收成一行（預約表單才不會被擠到很下面）；要填的時候點開。從圖文選單按「課前回報」進來的會自動打開
     const qo = st.qOpen = st.qOpen || {};
@@ -389,42 +473,43 @@
     (o.post || []).forEach(b => { h += fold("post:" + b.id, "", '課後回饋還沒填：' + esc(bkLine(b)) + '（點開，一分鐘）', '<p class="sub">上完課了，花一分鐘告訴廢廢身體的感覺。</p>' + qaFormHtml("post", b, null, o.consent)); });
     if (o.pre) {
       const done = o.pre.a && !st.preEdit;
-      h += done ? '<div class="rp" id="preTop"><b>課前回報</b>已經填好了（下一堂 ' + esc(bkLine(o.pre.b)) + '）：' + esc([o.pre.a.part, o.pre.a.pain != null ? "不舒服 " + o.pre.a.pain : "", o.pre.a.sleep ? "睡眠" + o.pre.a.sleep : ""].filter(Boolean).join("・")) + '　<button type="button" class="link" id="preEdit">修改</button></div>'
-              : fold("pre", "preTop", '課前回報還沒填：下一堂 ' + esc(bkLine(o.pre.b)) + '（點開填）', qaFormHtml("pre", o.pre.b, o.pre.a, o.consent));
+      h += done ? '<div class="rp" id="preTop"><b>課前回報</b>已經填好了（下一堂 ' + esc(bkLine(o.pre.b)) + '）：' + esc([o.pre.a.part, o.pre.a.pain != null ? "不舒服 " + o.pre.a.pain : "", o.pre.a.sleep ? "睡眠" + o.pre.a.sleep : ""].filter(Boolean).join("・")) + '　<button type="button" class="tlink" id="preEdit">修改</button></div>'
+              : fold("pre", "preTop", (o.pre.a ? '修改課前回報：下一堂 ' + esc(bkLine(o.pre.b)) : '課前回報還沒填：下一堂 ' + esc(bkLine(o.pre.b)) + '（點開填）'), qaFormHtml("pre", o.pre.b, o.pre.a, o.consent) + (o.pre.a ? '<button type="button" class="tlink" id="preBack">不改了</button>' : ''));
     }
     if (o.map) {
-      mh += '<h2>我的緊繃圖</h2><p class="sub">' + esc(dLabel(o.map.date)) + ' 上課時廢廢塗的：紅色是比較緊繃的地方，顏色越深越緊。</p>' +
+      mh += '<h2>我的緊繃圖</h2><p class="sub">' + esc(dLabel(o.map.date)) + ' 上課時廢廢塗的：紅色是比較緊繃的地方，顏色越深越緊。正面圖是面對面看的，圖的左邊是你的右邊；背面圖的左邊就是你的左邊。</p>' +
         '<div class="maps">' + BODY_VIEWS.map(v => '<div><div class="sub" style="text-align:center;margin:0 0 4px">' + v[1] + '</div>' + bodySvg(v[0], o.map[v[0]]) + '</div>').join("") + '</div>' +
         (o.map.note ? '<div class="rp"><b>回家多放鬆：</b>' + esc(o.map.note) + '</div>' : '');
     }
     box.innerHTML = h;
     if (mapBox) mapBox.innerHTML = mh; else box.insertAdjacentHTML("beforeend", mh);
+    drLoad(box); lateShow();
     if (!box.dataset.bound) {
       box.dataset.bound = "1";
       box.addEventListener("toggle", e => { const q = e.target && e.target.dataset && e.target.dataset.q; if (q) st.qOpen[q] = e.target.open; }, true);
       box.addEventListener("click", async e => {
         if (e.target.id === "preEdit") { st.preEdit = true; renderOneBox(); return; }
+        if (e.target.id === "preBack") { st.preEdit = false; st.qOpen.pre = false; st.qaSent = "qa:pre:"; renderOneBox(); return; }
         const pick = e.target.closest(".qa .pain button, .qa .seg button");
-        if (pick) { pick.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === pick))); return; }
+        if (pick) { const was = pick.getAttribute("aria-pressed") === "true"; pick.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === pick && !was))); return; }   // 再點一次＝取消選取
         const send = e.target.closest("[data-send]"); if (!send) return;
-        const f = send.closest(".qa"), kind = f.dataset.kind, msg = f.querySelector(".qaMsg"), a = {};
+        const f = send.closest(".qa"), kind = f.dataset.kind, bid = f.dataset.id, mid = "qaMsg:" + kind + ":" + bid, a = {};
         f.querySelectorAll("input[data-k], textarea[data-k]").forEach(x => { if (x.value.trim()) a[x.dataset.k] = x.value.trim(); });
         f.querySelectorAll(".pain, .seg").forEach(g => { const b = g.querySelector('[aria-pressed="true"]'); if (b) a[g.dataset.k] = g.classList.contains("pain") ? Number(b.dataset.v) : b.dataset.v; });
         const miss = QA[kind].fields.find(x => x[5] && a[x[0]] == null);
-        msg.className = "sub qaMsg err";
-        if (miss) { msg.textContent = "請先填「" + miss[2] + "」。"; return; }
+        if (miss) { say(mid, "err", "請先填「" + miss[2] + "」。"); return; }
         const okBox = f.querySelector(".qaOk");
-        if (okBox && !okBox.checked) { msg.textContent = "請先勾選同意，才能送出。"; return; }
-        send.disabled = true; msg.className = "sub qaMsg"; msg.textContent = "送出中…";
-        try {
-          const d = await api("qa", { kind, id: f.dataset.id, a, consent: !!(okBox && okBox.checked) });
-          if (!d.ok) throw new Error(errText(d));
-          st.me.one = d.one; st.preEdit = false; st.qaDone = kind === "pre" ? "課前回報送出了，上課見！" : "收到回饋了，謝謝你！";
-          renderOneBox();
-        } catch (err) { msg.className = "sub qaMsg err"; msg.textContent = err.message; send.disabled = false; }
+        if (okBox && !okBox.checked) { say(mid, "err", "請先勾選同意，才能送出。"); return; }
+        send.disabled = true; say(mid, "", "送出中…");
+        let d = null, bad = "";
+        try { d = await api("qa", { kind, id: bid, a, consent: !!(okBox && okBox.checked) }); if (!d.ok) bad = errText(d); } catch (err) { bad = err.message; }
+        if (bad) { send.disabled = false; say(mid, "err", bad); return; }
+        st.me.one = d.one; st.preEdit = false; st.qaDone = kind === "pre" ? "課前回報送出了，上課見！" : "收到回饋了，謝謝你！";
+        st.qaSent = "qa:" + kind + ":" + bid;
+        if ($("oneBox")) renderOneBox(); else { drDrop(st.qaSent); st.qaSent = ""; }
       });
     }
-    if (st.qaDone) { box.insertAdjacentHTML("afterbegin", '<p class="sub ok">' + esc(st.qaDone) + '</p>'); st.qaDone = ""; }
+    if (st.qaDone) { box.insertAdjacentHTML("afterbegin", '<p class="pbflash" role="status">' + esc(st.qaDone) + '</p>'); st.qaDone = ""; seen(box.firstElementChild); }
     if (st.go) { const t = st.go === "pre" ? $("preTop") : box; st.go = ""; if (t && t.scrollIntoView) setTimeout(() => t.scrollIntoView({ block: "start" }), 50); }
   }
   function bindMine(){ if (!$("mine")) return; renderMine(); $("mine").addEventListener("click", cancel); }
@@ -439,45 +524,44 @@
     const cur = hw.cur, items = cur.items || [];
     const rp = hw.reports || [];
     box.innerHTML = items.map(x => '<div class="hw"><div class="nm">' + esc(x.n) + '</div><div class="dose">' + esc([x.s, x.f].filter(Boolean).join("・")) + '</div>' +
-        (safeUrl(x.u) ? '<a href="' + esc(safeUrl(x.u)) + '" target="_blank" rel="noopener" data-hwu="' + esc(x.u) + '">看示範影片</a>' : '') + '</div>').join("") +
+        (safeUrl(x.u) ? '<a class="tlink" style="padding:0" href="' + esc(safeUrl(x.u)) + '" target="_blank" rel="noopener" data-hwu="' + esc(x.u) + '">看示範影片</a>' : '') + '</div>').join("") +
       '<label class="f">今天做了哪些</label>' +
-      items.map((x, k) => '<label class="chk" style="margin-top:8px"><input type="checkbox" class="hwDone" value="' + k + '"> ' + esc(x.n) + '</label>').join("") +
-      '<label class="f">現在的痠痛／疼痛（0 = 完全不會，10 = 非常痛）</label>' +
-      '<div class="pain" id="hwPain">' + Array.from({ length: 11 }, (_, k) => '<button type="button" aria-pressed="false" data-v="' + k + '">' + k + '</button>').join("") + '</div>' +
+      items.map((x, k) => '<label class="chk" style="margin-top:8px"><input type="checkbox" class="hwDone" value="' + k + '"><span>' + esc(x.n) + '</span></label>').join("") +
+      '<label class="f" id="hwPainL">現在的痠痛／疼痛（0 = 完全不會，10 = 非常痛）</label>' +
+      '<div class="pain" id="hwPain" role="group" aria-labelledby="hwPainL">' + Array.from({ length: 11 }, (_, k) => '<button type="button" aria-pressed="false" data-v="' + k + '">' + k + '</button>').join("") + '</div>' +
       '<div class="scale"><span>完全不會</span><span>非常痛</span></div>' +
       '<label class="f" for="hwNote">想跟' + who + '說的話（可以不寫）</label><textarea id="hwNote" maxlength="300" placeholder="例如：右邊做起來比較緊"></textarea>' +
-      (hw.consent ? '' : '<label class="chk"><input type="checkbox" id="hwOk"> 我同意把回報內容（做了哪些、痠痛程度、留言）存起來，給' + who + '追蹤我的狀況。<a href="privacy.html" target="_blank">隱私權政策</a></label>') +
-      '<button class="btn" type="button" id="hwSend">送出回報</button><p class="sub" id="hwMsg"></p>' +
+      (hw.consent ? '' : '<label class="chk"><input type="checkbox" id="hwOk"><span>我同意把回報內容（做了哪些、痠痛程度、留言）存起來，給' + who + '追蹤我的狀況。<a href="privacy.html" target="_blank" rel="noopener">隱私權政策</a></span></label>') +
+      '<p class="sub" id="hwMsg" role="status"></p><button class="btn" type="button" id="hwSend" style="margin-top:10px">送出回報</button>' +
       (rp.length ? '<label class="f">最近的回報</label>' + rp.map(r => '<div class="rp">' + esc(String(r.at).slice(5)) + '　痠痛 ' + esc(r.pain == null ? "–" : r.pain) + (r.done ? '　做了：' + esc(r.done) : '') + (r.note ? '<br>' + esc(r.note) : '') + '</div>').join("") : '');
     let pain = null;
     $("hwPain").addEventListener("click", e => {
       const b = e.target.closest("button"); if (!b) return;
       pain = Number(b.dataset.v);
       $("hwPain").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
-      $("hwMsg").textContent = ""; $("hwMsg").className = "sub";
+      say("hwMsg", "", "");
     });
     $("hwSend").addEventListener("click", async () => {
-      const msg = $("hwMsg"), btn = $("hwSend");
-      msg.className = "sub err";
-      if (pain == null) { msg.textContent = ERR.bad_pain; return; }
-      if (!hw.consent && !$("hwOk").checked) { msg.textContent = ERR.need_consent; return; }
+      const btn = $("hwSend");
+      if (pain == null) { say("hwMsg", "err", ERR.bad_pain); return; }
+      if (!hw.consent && !$("hwOk").checked) { say("hwMsg", "err", ERR.need_consent); return; }
       const done = Array.from(box.querySelectorAll(".hwDone:checked")).map(c => items[Number(c.value)].n);
-      btn.disabled = true; btn.textContent = "送出中…"; msg.textContent = "";
-      try {
-        const d = await api("report", { src: run ? "run" : "one", hwId: cur.id, done, pain, note: $("hwNote").value, consent: hw.consent || $("hwOk").checked });
-        if (!d.ok) {
-          if (d.error === "hw_changed" && d.hw && $("hw")) { if (run) st.me.run.hw = d.hw; else st.me.hw = d.hw; renderHw(src); $("hwMsg").className = "sub err"; $("hwMsg").textContent = errText(d); return; }
-          msg.textContent = errText(d); btn.disabled = false; btn.textContent = "送出回報"; return;
-        }
-        if (!$("hw")) return;   // 送出途中換了分頁
-        if (run) { st.me.run.hw = d.hw; if (!d.dup && d.hw.reports && d.hw.reports[0]) (st.me.run.pains = st.me.run.pains || []).unshift(d.hw.reports[0]); }
-        else st.me.hw = d.hw;
-        renderHw(src); if (run && $("trend")) renderTrend();
-        $("hwMsg").className = "sub ok"; $("hwMsg").textContent = "回報送出了，" + who + "會看到。";
-      } catch (err) { msg.textContent = err.message; btn.disabled = false; btn.textContent = "送出回報"; }
+      btn.disabled = true; btn.textContent = "送出中…"; say("hwMsg", "", "");
+      let d = null, bad = "";
+      try { d = await api("report", { src: run ? "run" : "one", hwId: cur.id, done, pain, note: $("hwNote").value, consent: hw.consent || $("hwOk").checked }); if (!d.ok) bad = errText(d); } catch (err) { bad = err.message; }
+      if (bad) {
+        if (d && d.error === "hw_changed" && d.hw) { if (run) st.me.run.hw = d.hw; else st.me.hw = d.hw; drDrop("#hwNote", "#hwPain", "#hwOk", "hwDone:"); if ($("hw")) renderHw(src); }
+        else { btn.disabled = false; btn.textContent = "送出回報"; }
+        say("hwMsg", "err", bad); return;
+      }
+      drDrop("#hwNote", "#hwPain", "#hwOk", "hwDone:");
+      if (run) { st.me.run.hw = d.hw; if (!d.dup && d.hw.reports && d.hw.reports[0]) (st.me.run.pains = st.me.run.pains || []).unshift(d.hw.reports[0]); }
+      else st.me.hw = d.hw;
+      if ($("hw")) { renderHw(src); if (run && $("trend")) renderTrend(); }
+      say("hwMsg", "ok", "回報送出了，" + who + "會看到。");
     });
   }
-  const footHtml = () => '<p class="sub" style="opacity:.5;font-size:12px">版本 1223w</p><p class="sub" style="margin-top:28px">還沒加官方 LINE 好友？<a href="https://line.me/R/ti/p/@643qgvvt">點這裡加好友</a>，才收得到預約確認通知。</p><p class="sub"><a href="privacy.html">隱私權政策</a>：這個小網頁收集哪些資料、怎麼使用。</p>';
+  const footHtml = () => '<p class="sub" style="font-size:13px;margin-top:28px">版本 1223z</p><p class="sub">還沒加官方 LINE 好友？<a href="https://line.me/R/ti/p/@643qgvvt">點這裡加好友</a>，才收得到預約確認通知。</p><p class="sub"><a href="privacy.html" target="_blank" rel="noopener">隱私權政策</a>：這個小網頁收集哪些資料、怎麼使用。</p>';
 
   /* ---------- 分頁：我的訓練（跑班）／跟練影片／一對一預約 ---------- */
   const TABS = [["run", "我的訓練"], ["gl", "跟練影片"], ["one", "一對一預約"]];
@@ -485,9 +569,16 @@
     $("tabs").innerHTML = TABS.map(t => '<button type="button" data-tab="' + t[0] + '" aria-pressed="' + (st.tab === t[0]) + '">' + t[1] + '</button>').join("");
   }
   function showTab(){
+    const ae = document.activeElement, fk = st.shown && ae && ae.id && $body.contains(ae) ? ae.id : "";
+    const y0 = window.scrollY, sameTab = st.shownTab === st.tab;
+    if (st.shown) drSave();   // 換畫面之前：把填到一半的記下來
     drawTabs();
     try { localStorage.removeItem("tab"); } catch (e) {}
     if (st.tab === "run") renderRun(); else if (st.tab === "gl") renderGl(); else renderOne(st.me);
+    st.shown = true; st.shownTab = st.tab;
+    drLoad(); lateShow();
+    if (sameTab && st.tab !== "gl") window.scrollTo(0, y0);   // 同一頁重畫（回到前景）：留在原本看的位置
+    if (fk && $(fk) && $(fk) !== document.activeElement) { try { $(fk).focus({ preventScroll: true }); } catch (e) {} }
   }
   const runOf = () => (st.me && st.me.run) || {};
   const runOk = () => runOf().st === "已確認";
@@ -504,42 +595,68 @@
       $body.innerHTML = '<p class="msg">有意思跑步訓練班的學員，先找到你的名字。教練確認後，這裡就能看到你每週的菜單。</p>' +
         '<label class="f" for="rjName">輸入你的名字（跟教練菜單上寫的一樣），再從下面點選</label><input id="rjName" class="in" maxlength="20" autocomplete="off" value="' + esc(r.name || "") + '">' +
         '<div id="rjPick" aria-live="polite"></div>' +
-        ((r.classes || []).length ? '<label class="f">你在哪一班？</label><div class="seg" id="rjCls">' + r.classes.map(c => '<button type="button" data-c="' + esc(c) + '" aria-pressed="' + (c === r.cls) + '">' + esc(c) + '</button>').join("") + '</div>' : '') +
-        '<label class="chk"><input type="checkbox" id="rjOk"> 我同意把我的菜單打勾、跑步紀錄、痠痛程度和心得存起來，給跑班教練們追蹤我的狀況。<a href="privacy.html" target="_blank">隱私權政策</a></label>' +
+        ((r.classes || []).length ? '<label class="f" id="rjClsL">你在哪一班？</label><div class="seg" id="rjCls" role="group" aria-labelledby="rjClsL">' + r.classes.map(c => '<button type="button" data-c="' + esc(c) + '" aria-pressed="' + (c === r.cls) + '">' + esc(c) + '</button>').join("") + '</div>' : '') +
+        '<label class="chk"><input type="checkbox" id="rjOk"><span>我同意把我的菜單打勾、跑步紀錄、痠痛程度和心得存起來，給跑班教練們追蹤我的狀況。<a href="privacy.html" target="_blank" rel="noopener">隱私權政策</a></span></label>' +
         '<p class="sub">這是跑班學員用的；只約一對一的話不用填，直接到「一對一預約」。</p>' +
-        '<button class="btn" type="button" id="rjSend">送出</button><p class="sub err" id="rjMsg"></p>' + footHtml();
+        '<p class="sub err" id="rjMsg" role="alert"></p><button class="btn" type="button" id="rjSend" style="margin-top:10px">送出</button>' + footHtml();
       let cls = r.cls || "";
-      if ($("rjCls")) $("rjCls").addEventListener("click", e => { const b = e.target.closest("[data-c]"); if (!b) return; cls = b.dataset.c; $("rjCls").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); });
+      if ($("rjCls")) $("rjCls").addEventListener("click", e => { const b = e.target.closest("[data-c]"); if (!b) return; cls = b.dataset.c; $("rjCls").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); say("rjMsg", "err", ""); });
       // 打字找名字：至少兩個字才查，只列出符合的幾個，不顯示班別（不會把整份名單給人看）
-      let pick = null, seq = 0, timer = null;
-      const showPick = (list, q) => {
+      // found：null＝還在查；陣列＝名單上符合的名字。failed＝沒查到（網路）。none＝學員說列出來的都不是他
+      let pick = null, none = false, found = null, failed = false, seq = 0, timer = null;
+      const line = (t, cls2) => '<p class="sub' + (cls2 ? " " + cls2 : "") + '" style="margin:6px 0 0">' + t + '</p>';
+      const showPick = () => {
         const box = $("rjPick"); if (!box) return;
-        if (pick) { box.innerHTML = '<p class="sub ok" style="margin:6px 0 0">已選：' + esc(pick.name) + (pick.hasCls ? '（教練已經幫你分好班）' : '') + '</p>'; return; }
+        const q = $("rjName").value.trim();
+        if (pick) { box.innerHTML = line('已選：' + esc(pick.name) + (pick.hasCls ? '（教練已經幫你分好班）' : '') + '　<button type="button" class="tlink" data-repick>重選</button>', "ok"); return; }
         if (!q) { box.innerHTML = ''; return; }
-        box.innerHTML = list && list.length ? '<p class="sub" style="margin:6px 0 4px">點你的名字：</p><div class="seg" style="flex-wrap:wrap">' + list.map(x => '<button type="button" data-n="' + esc(x.id) + '" data-name="' + esc(x.name) + '" data-cls="' + (x.hasCls ? "1" : "") + '" aria-pressed="false">' + esc(x.name) + '</button>').join("") + '</div>'
-          : '<p class="sub" style="margin:6px 0 0">' + (list ? "名單上沒找到這個名字。沒關係，確認名字沒打錯後直接送出，教練會幫你對上。" : "找名字中…") + '</p>';
+        if (q.replace(/\s+/g, "").length < 2) { box.innerHTML = line("再多打一個字，就會列出名單上符合的名字。"); return; }
+        if (failed) { box.innerHTML = line('網路有點慢，沒有查到名單。<button type="button" class="tlink" data-relook>再查一次</button>', "err"); return; }
+        if (!found) { box.innerHTML = line("找名字中…"); return; }
+        box.innerHTML = found.length ? line("點你的名字：") + '<div class="seg" style="flex-wrap:wrap;margin-top:4px">' + found.map(x => '<button type="button" data-n="' + esc(x.id) + '" data-name="' + esc(x.name) + '" data-cls="' + (x.hasCls ? "1" : "") + '" aria-pressed="false">' + esc(x.name) + '</button>').join("") + '<button type="button" data-none aria-pressed="' + none + '">都不是我</button></div>' + (none ? line("好，會照你打的名字送出，教練會幫你對上。") : "")
+          : line("名單上沒找到這個名字。沒關係，確認名字沒打錯後直接送出，教練會幫你對上。");
       };
       const look = () => {
         const q = $("rjName").value.trim(), my = ++seq;
-        if (!q) { showPick(null, ""); return; }
-        if (q.replace(/\s+/g, "").length < 2) { const box = $("rjPick"); if (box && !pick) box.innerHTML = '<p class="sub" style="margin:6px 0 0">再多打一個字，就會列出名單上符合的名字。</p>'; return; }
-        showPick(null, q);
-        api("rnames", { q }).then(d => { if (my === seq && !pick) showPick(d.ok ? d.list || [] : [], q); }).catch(() => { if (my === seq && !pick) showPick([], q); });
+        found = null; failed = false; none = false; showPick();
+        if (q.replace(/\s+/g, "").length < 2) return;
+        api("rnames", { q }).then(d => { if (my !== seq || pick || !$("rjPick")) return; if (d.ok) found = d.list || []; else failed = true; showPick(); }).catch(() => { if (my === seq && !pick && $("rjPick")) { failed = true; showPick(); } });
       };
       // 教練已經幫這個名字分好班：不用再選班
       const syncCls = () => { const hide = !!(pick && pick.hasCls), el = $("rjCls"); if (!el) return; el.style.display = hide ? "none" : ""; if (el.previousElementSibling) el.previousElementSibling.style.display = hide ? "none" : ""; };   // 班別由後端照名單帶入，這裡不記別人的班別（換名字也不會沿用）
-      $("rjName").addEventListener("input", () => { pick = null; syncCls(); clearTimeout(timer); timer = setTimeout(look, 400); });
-      $("rjPick").addEventListener("click", e => { const b = e.target.closest("[data-n]"); if (!b) return; pick = { id: b.dataset.n, name: b.dataset.name, hasCls: !!b.dataset.cls }; seq++; $("rjName").value = pick.name; showPick(null, pick.name); syncCls(); });
+      $("rjName").addEventListener("input", () => {
+        const v = $("rjName").value.trim();
+        if (st.rjPick && st.rjPick.name === v) { pick = st.rjPick; seq++; showPick(); syncCls(); return; }   // 畫面重畫後放回剛剛選的名字
+        pick = null; st.rjPick = null; syncCls(); clearTimeout(timer); seq++; found = null; failed = false; none = false; showPick(); timer = setTimeout(look, 400);
+      });
+      $("rjPick").addEventListener("click", e => {
+        if (e.target.closest("[data-repick]")) { pick = st.rjPick = null; syncCls(); look(); $("rjName").focus(); return; }
+        if (e.target.closest("[data-relook]")) { look(); return; }
+        if (e.target.closest("[data-none]")) { none = !none; showPick(); say("rjMsg", "err", ""); return; }
+        const b = e.target.closest("[data-n]"); if (!b) return;
+        pick = st.rjPick = { id: b.dataset.n, name: b.dataset.name, hasCls: !!b.dataset.cls }; seq++; $("rjName").value = pick.name; showPick(); syncCls(); say("rjMsg", "err", "");
+      });
       if ($("rjName").value.trim()) look();
       $("rjSend").addEventListener("click", async () => {
-        const name = $("rjName").value.trim(), msg = $("rjMsg"), btn = $("rjSend");
-        if (!name) { msg.textContent = "請填上名字。"; return; }
+        const name = $("rjName").value.trim(), btn = $("rjSend");
+        if (!name) { say("rjMsg", "err", "請填上名字。"); $("rjName").focus(); return; }
+        if (!pick && name.replace(/\s+/g, "").length >= 2 && !failed) {
+          if (!found) { say("rjMsg", "err", "名單還在查，請等一下再按送出。"); return; }
+          if (found.length && !none) { say("rjMsg", "err", "上面有列出名單上的名字，請先點你的名字；都不是的話，請點「都不是我」。"); seen($("rjPick")); return; }
+        }
         const preset = !!(pick && pick.hasCls);
-        if ($("rjCls") && !cls && !preset) { msg.textContent = "請選你在哪一班。"; return; }
-        if (!$("rjOk").checked) { msg.textContent = "請先勾選同意。"; return; }
-        btn.disabled = true; btn.textContent = "送出中…"; msg.textContent = "";
-        try { const d = await api("runjoin", { name, cls: preset ? "" : cls, consent: true, nid: pick ? pick.id : "" }); if (!d.ok) { if (d.error === "name_taken_run") { pick = null; look(); } throw new Error(errText(d)); } render(d); }
-        catch (err) { msg.textContent = err.message; btn.disabled = false; btn.textContent = "送出"; }
+        if ($("rjCls") && !cls && !preset) { say("rjMsg", "err", "請選你在哪一班。"); return; }
+        if (!$("rjOk").checked) { say("rjMsg", "err", "請先勾選同意。"); return; }
+        btn.disabled = true; btn.textContent = "送出中…"; say("rjMsg", "err", "");
+        let d = null, bad = "";
+        try { d = await api("runjoin", { name, cls: preset ? "" : cls, consent: true, nid: pick ? pick.id : "" }); if (!d.ok) bad = errText(d); } catch (err) { bad = err.message; }
+        if (bad) {
+          if (d && d.error === "name_taken_run" && $("rjPick")) { pick = st.rjPick = null; syncCls(); look(); }
+          if ($("rjSend")) { $("rjSend").disabled = false; $("rjSend").textContent = "送出"; }
+          say("rjMsg", "err", bad); return;
+        }
+        st.rjPick = null; drDrop("#rj", "g#rjCls");
+        render(d);
       });
       return;
     }
@@ -554,22 +671,33 @@
     }
     if (r.st !== "已確認") { $body.innerHTML = '<p class="msg">這個 LINE 帳號沒有對應到跑班學員。</p><p class="sub">如果有誤，請在 LINE 跟教練說。</p>' + footHtml(); return; }
     const hw = r.hw;
+    // 順序：還沒做的事（一行）→ 這週的菜單 → 今天的身體狀況 → 團練 → 其他
     $body.innerHTML =
-      '<div id="evBox"></div>' +
-      '<h2>這週的菜單</h2><div id="sched"></div><div id="abbrBox"></div>' +
+      '<div id="todo"></div>' +
+      '<h2 id="schedTop">這週的菜單</h2><div id="abbrBox"></div><div id="sched"></div>' +
+      '<div id="dayBox"></div><div id="evBox"></div>' +
       (hw && hw.cur ? '<h2>我的功課</h2><div id="hw"></div>' : '') +
       pbHtml() +
       '<h2>額外加跑</h2><details class="prevw" id="extra"><summary>菜單以外自己多跑的，可以記在這裡</summary>' + runFormHtml() + '</details>' +
       '<h2>額外加跑的紀錄</h2><div id="runs"></div>' +
       ((r.pains || []).filter(p => p.pain != null).length >= 2 ? '<h2>痠痛變化</h2><div id="trend"></div>' : '') +
-      ((r.notes || []).length ? '<h2>教練的重點說明</h2>' + r.notes.map(n => '<div class="note"><div class="nt">' + esc(n.text) + '</div><div class="sub">' + esc(n.by) + '・' + esc(String(n.at).slice(0, 10)) + '</div></div>').join("") : '') +
+      ((r.notes || []).length ? '<h2>教練的重點說明</h2>' + r.notes.map(n => '<div class="note"><div class="nt">' + rich(n.text) + '</div><div class="sub">' + esc(n.by) + '・' + esc(String(n.at).slice(0, 10)) + '</div></div>').join("") : '') +
       '<h2>跟練影片</h2><p class="sub">看過 ' + Object.keys(r.watched || {}).length + ' 支。<button type="button" class="tlink" id="goGl">去看跟練影片</button></p>' +
       '<div id="evPast"></div>' +
       footHtml();
-    renderEv(); renderEvPast(); renderPb();
-    renderSched(); renderRuns(); renderTrend(); bindRunForm();
+    renderEv(); renderEvPast(); renderPb(); renderDay();
+    renderSched(); renderRuns(); renderTrend(); bindRunForm(); renderTodo();
     if (hw && hw.cur) renderHw("run");
     $("goGl").addEventListener("click", () => { st.tab = "gl"; showTab(); window.scrollTo(0, 0); });
+  }
+  // 最上面的一行提醒：還沒回覆的團練、今天還沒填的身體狀況；點了就捲到那一塊
+  function renderTodo(){
+    const box = $("todo"); if (!box) return;
+    const ev = evOf().up.filter(e => e.open && !e.off && !e.my), day = st.me.day, now = dayNow();
+    const chips = ev.map(e => '<button type="button" class="chip" data-go="ev:' + esc(e.id) + '">團練「' + esc(e.title.length > 12 ? e.title.slice(0, 12) + "…" : e.title) + '」還沒回覆 ↓</button>');
+    if (day && !(day.list || []).some(x => x.date === now)) chips.push('<button type="button" class="chip" data-go="dayBox">今天的身體狀況還沒填 ↓</button>');
+    box.innerHTML = chips.length ? '<div class="times todo">' + chips.join("") + '</div>' : '';
+    box.onclick = e => { const b = e.target.closest("[data-go]"); if (!b) return; const g = b.dataset.go, t = g.indexOf("ev:") === 0 ? document.querySelector('[data-ev="' + g.slice(3).replace(/["\\]/g, "") + '"]') || $("evBox") : $(g); if (t) t.scrollIntoView({ block: "start", behavior: "smooth" }); };
   }
   // 課表：一天一行，開頭是「月/日」的那一行會標出今天、淡化過去
   function lineDate(line){
@@ -578,102 +706,143 @@
     let yy = y; if (mo - t[1] > 6) yy = y - 1; else if (t[1] - mo > 6) yy = y + 1;
     return yy + "-" + pad2(mo) + "-" + pad2(Number(m[2]));
   }
-  // 這週的菜單：教練發的每一項可以打勾；勾完可以選填痠痛和心得
+  // 這週的菜單：教練發的每一項可以打勾；勾完可以選填痠痛和心得。上週的菜單也可以補勾（只打勾，不填痠痛）
   const wkLabel = w => { const a = String(w).split("-").map(Number), e = addDay(w, 6).split("-").map(Number); return a[1] + "/" + a[2] + "–" + e[1] + "/" + e[2]; };
   const itemLabel = (x, i) => /^週末/.test(x) ? "週末" : String(i + 1);
+  const monOf = d => { const a = d.split("-").map(Number); return addDay(d, -((new Date(Date.UTC(a[0], a[1] - 1, a[2])).getUTCDay() + 6) % 7)); };
+  const menuOf = week => { const r = runOf(); return (r.sched || {}).week === week ? r.sched : (r.prev || []).find(m => m.week === week); };
+  const recount = m => { if (m) m.done = (m.items || []).filter(x => x.done).length; };
+  // 打勾一項一項排隊送：連點好幾項不會漏掉；畫面先變，送失敗再改回來
+  function tickDo(week, i, body, okText){
+    const m = menuOf(week), it = m && (m.items || []).find(x => x.i === i); if (!it) return;
+    const was = { done: it.done, pain: it.pain, note: it.note };
+    it.done = body.on;
+    if (!body.on) { it.pain = null; it.note = ""; } else if ("pain" in body) { it.pain = body.pain === "" ? null : body.pain; it.note = body.note || ""; }
+    recount(m);
+    (st.tickQ = st.tickQ || []).push({ body: Object.assign({ week, i, text: it.t }, body), ok: okText || "", undo: () => { const m2 = menuOf(week), x = m2 && (m2.items || []).find(y => y.i === i); if (x) { Object.assign(x, was); recount(m2); } } });
+    if ($("sched")) renderSched();
+    tickRun();
+  }
+  async function tickRun(){
+    if (st.tickBusy) return;
+    st.tickBusy = true;
+    while (st.tickQ.length) {
+      const op = st.tickQ.shift();
+      let d = null, bad = "";
+      try { d = await api("runtick", op.body); if (!d.ok) bad = errText(d); } catch (err) { bad = err.message; }
+      if (bad) {   // 這一項沒存成功：後面排隊的也先不送，畫面改回伺服器上的樣子
+        st.tickQ.splice(0).reverse().forEach(o => o.undo()); op.undo();
+        if (d && d.sched) st.me.run.sched = d.sched;
+        if (d && d.prev) st.me.run.prev = d.prev;
+        st.tickMsg = ["err", bad + (d && d.error === "tick_limit" ? "" : "（剛剛點的沒有存到，請再點一次）")];
+      } else {
+        if (!st.tickQ.length) { if (d.sched) st.me.run.sched = d.sched; if (d.prev) st.me.run.prev = d.prev; }   // 後面還有排隊的就先不蓋，免得剛點的勾閃一下
+        if (op.ok) st.tickMsg = ["ok", op.ok];
+      }
+    }
+    st.tickBusy = false;
+    if ($("sched")) renderSched();
+  }
   function renderSched(){
     renderAbbr();
     const s = runOf().sched || {}, items = s.items || [], box = $("sched"), t = today();
-    const meta = (s.race || s.phase ? '<p class="sub" style="margin-top:0"><b>' + esc(s.race || "") + '</b>' + (s.race && s.phase ? "　" : "") + esc(s.phase || "") + '</p>' : '') + (s.memo ? '<p class="sub warn" style="margin-top:0">教練備註：' + esc(s.memo) + '</p>' : '');
-    if (!items.length) {
-      box.innerHTML = '<p class="sub">這週還沒有菜單。教練發了之後會出現在這裡。</p>' + prevHtml();
-      return;
-    }
-    const open = st.tickOpen;
-    box.innerHTML = meta + '<p class="sub" style="margin-top:0">' + esc(wkLabel(s.week)) + '　完成 <b class="ok">' + s.done + '</b>／' + items.length + '　跑完一項就點一下打勾。</p><div class="menu">' +
+    if (!box) return;
+    const meta = (s.race || s.phase ? '<p class="sub" style="margin-top:0"><b>' + esc(s.race || "") + '</b>' + (s.race && s.phase ? "　" : "") + esc(s.phase || "") + '</p>' : '') + (s.memo ? '<p class="sub warn" style="margin-top:0">教練備註：' + rich(s.memo) + '</p>' : '');
+    const open = st.tickOpen, dr = st.tickDraft;
+    box.innerHTML = !items.length ? '<p class="sub">這週還沒有菜單。教練發了之後會出現在這裡。</p><p class="sub" id="tkMsg" role="status"></p>' + prevHtml()
+      : meta + '<p class="sub" style="margin-top:0">' + esc(wkLabel(s.week)) + '　完成 <b class="ok">' + s.done + '</b>／' + items.length + '　跑完一項就點左邊的方框打勾。</p><div class="menu">' +
       items.map(x => {
-        const d = lineDate(x.t);
+        const d = lineDate(x.t), mine = open === x.i && x.done, f = mine && dr && dr.i === x.i && dr.week === s.week ? dr : { pain: x.pain, note: x.note || "" };
         return '<div class="mi' + (x.done ? ' on' : '') + '" data-i="' + x.i + '"><button type="button" class="tk" aria-pressed="' + x.done + '" aria-label="' + (x.done ? "已完成，點一下修改" : "打勾：跑完了") + '">' + (x.done ? "✓" : "") + '</button>' +
           '<div class="mt"><span class="nb">' + (d ? (d === t ? "今天" : "") : itemLabel(x.t, x.i)) + '</span>' + esc(d ? x.t : x.t.replace(/^週末\s*/, "")) +
-          (x.done && (x.pain != null || x.note) ? '<div class="sub">' + esc([x.pain != null ? "痠痛 " + x.pain : "", x.note].filter(Boolean).join("・")) + '</div>' : '') +
-          (open === x.i && x.done ? '<div class="tf"><label class="f">跑完的痠痛／不舒服（可以不選）</label><div class="pain">' + Array.from({ length: 11 }, (_, n) => '<button type="button" aria-pressed="' + (x.pain === n) + '" data-v="' + n + '">' + n + '</button>').join("") + '</div>' +
-            '<label class="f">心得（可以不寫）</label><input type="text" class="in tn" maxlength="200" placeholder="例如：最後 2 公里小腿有點緊" value="' + esc(x.note || "") + '">' +
-            '<div class="orow"><button type="button" class="btn sm" data-save="1">存起來</button><button type="button" class="link" data-off="1">取消打勾</button></div></div>' : '') +
+          (x.done && !mine ? '<div class="sub">' + esc([x.pain != null ? "痠痛 " + x.pain : "", x.note].filter(Boolean).join("・")) + '<button type="button" class="tlink" data-open="1" style="padding-left:' + (x.pain != null || x.note ? 6 : 0) + 'px">' + (x.pain != null || x.note ? "修改" : "＋ 記痠痛或心得") + '</button></div>' : '') +
+          (mine ? '<div class="tf"><label class="f">跑完的痠痛／不舒服（可以不選）</label><div class="pain" role="group" aria-label="跑完的痠痛 0 到 10">' + Array.from({ length: 11 }, (_, n) => '<button type="button" aria-pressed="' + (f.pain === n) + '" data-v="' + n + '">' + n + '</button>').join("") + '</div><div class="scale"><span>0 完全不會</span><span>10 非常痛</span></div>' +
+            '<label class="f">心得（可以不寫）</label><input type="text" class="in tn" maxlength="200" aria-label="心得" placeholder="例如：最後 2 公里小腿有點緊" value="' + esc(f.note || "") + '">' +
+            '<div class="orow"><button type="button" class="btn sm" data-save="1">存起來</button><button type="button" class="tlink" data-shut="1">先不填</button><button type="button" class="link" data-off="1">取消打勾</button></div></div>' : '') +
           '</div></div>';
-      }).join("") + '</div><p class="sub" id="tkMsg"></p>' +
+      }).join("") + '</div><p class="sub" id="tkMsg" role="status"></p>' +
       (s.at ? '<p class="sub">' + esc(s.by) + ' 更新於 ' + esc(String(s.at).slice(0, 10)) + '</p>' : '') + prevHtml();
-    if (st.tickMsg) { $("tkMsg").className = "sub " + st.tickMsg[0]; $("tkMsg").textContent = st.tickMsg[1]; st.tickMsg = null; }
+    if (st.tickMsg) { setMsg($("tkMsg"), st.tickMsg[0], st.tickMsg[1]); st.tickMsg = null; }
     if (box.dataset.bound) return;
     box.dataset.bound = "1";
-    box.addEventListener("click", async e => {
-      const row = e.target.closest(".mi"); if (!row || st.tickBusy) return;
-      const sc = runOf().sched, it = sc.items[Number(row.dataset.i)]; if (!it) return;
+    const keep = row => { const p = row.querySelector('.pain [aria-pressed="true"]'), n = row.querySelector(".tn"); st.tickDraft = { week: runOf().sched.week, i: Number(row.dataset.i), pain: p ? Number(p.dataset.v) : null, note: n ? n.value : "" }; };
+    // 表單開著又去點別的：先把填到一半的存起來，不會不見
+    const flush = () => { const d = st.tickDraft; if (!d || !runOf().sched || d.week !== runOf().sched.week) return; const it = runOf().sched.items.find(x => x.i === d.i); st.tickDraft = null; if (it && it.done && ((d.pain == null ? null : d.pain) !== (it.pain == null ? null : it.pain) || (d.note || "") !== (it.note || ""))) tickDo(d.week, d.i, { on: true, pain: d.pain == null ? "" : d.pain, note: d.note }); };
+    box.addEventListener("toggle", e => { if (e.target.id === "prevMenus") st.prevOpen = e.target.open; }, true);
+    box.addEventListener("input", e => { const row = e.target.closest(".mi"); if (row && e.target.classList.contains("tn")) keep(row); });
+    box.addEventListener("click", e => {
+      const pw = e.target.closest("[data-pw]");
+      if (pw) {   // 補勾上週的
+        const wk = pw.dataset.pw, i = Number(pw.dataset.pi), m = menuOf(wk), it = m && m.items.find(x => x.i === i); if (!it) return;
+        if (it.done && !confirm("取消「" + it.t + "」的打勾？")) return;
+        tickDo(wk, i, { on: !it.done });
+        return;
+      }
+      const row = e.target.closest(".mi"); if (!row) return;
+      const sc = runOf().sched, it = sc.items.find(x => x.i === Number(row.dataset.i)); if (!it) return;
       const pb = e.target.closest(".tf .pain button");
-      if (pb) { const was = pb.getAttribute("aria-pressed") === "true"; pb.parentNode.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b === pb && !was))); return; }
-      let body = null;
-      if (e.target.closest("[data-off]")) body = { on: false };
-      else if (e.target.closest("[data-save]")) { const p = row.querySelector('.pain [aria-pressed="true"]'); body = { on: true, pain: p ? Number(p.dataset.v) : "", note: row.querySelector(".tn").value }; }
-      else if (e.target.closest(".tk")) { if (it.done) { st.tickOpen = st.tickOpen === it.i ? null : it.i; renderSched(); return; } body = { on: true }; }
-      if (!body) return;
-      st.tickBusy = true; row.classList.add("busy");
-      try {
-        const d = await api("runtick", Object.assign({ week: sc.week, i: it.i, text: it.t }, body));
-        if (d.sched) st.me.run.sched = d.sched;
-        if (!d.ok) throw new Error(errText(d));
-        st.tickOpen = body.on && !e.target.closest("[data-save]") ? it.i : null;   // 剛打勾：順便打開選填的痠痛和心得
-        if (e.target.closest("[data-save]")) st.tickMsg = ["ok", "存好了。"];
-      } catch (err) { st.tickMsg = ["err", err.message]; }
-      st.tickBusy = false; renderSched();
+      if (pb) { const was = pb.getAttribute("aria-pressed") === "true"; pb.parentNode.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b === pb && !was))); keep(row); return; }
+      if (e.target.closest("[data-off]")) { if (!confirm("取消「" + it.t + "」的打勾？\n這一項填的痠痛和心得也會一起清掉。")) return; st.tickOpen = null; st.tickDraft = null; tickDo(sc.week, it.i, { on: false }); return; }
+      if (e.target.closest("[data-save]")) { keep(row); const d = st.tickDraft; st.tickOpen = null; st.tickDraft = null; tickDo(sc.week, it.i, { on: true, pain: d.pain == null ? "" : d.pain, note: d.note }, "存好了。"); return; }
+      if (e.target.closest("[data-shut]")) { st.tickOpen = null; st.tickDraft = null; renderSched(); return; }
+      if (e.target.closest("[data-open]") || (e.target.closest(".tk") && it.done)) { const same = st.tickOpen === it.i; flush(); st.tickOpen = same ? null : it.i; renderSched(); return; }
+      if (e.target.closest(".tk")) { flush(); st.tickOpen = null; tickDo(sc.week, it.i, { on: true }); }
     });
   }
-  // 菜單下面的「縮寫說明」：只列這週菜單裡出現的縮寫，點開就地看
+  // 菜單上面的「縮寫說明」：只列這週菜單裡出現的縮寫，點開就地看
   function renderAbbr(){
     const box = $("abbrBox"); if (!box) return;
     const items = (runOf().sched || {}).items || [], all = (st.gl && st.gl.abbr) || [];
     if (!items.length || !all.length) { box.innerHTML = ""; return; }
     const text = items.map(x => x.t).join("\n");
-    const has = k => String(k).split(/[／～\s]|和/).filter(Boolean).some(tok => /^[A-Za-z]+$/.test(tok)
-      ? new RegExp("(^|[^A-Za-z])" + tok + "([^A-Za-z]|$)", tok.length > 1 ? "i" : "").test(text) : text.indexOf(tok) >= 0 || (tok === "'" && /[’′]/.test(text)));
+    const has = k => String(k).split(/[／\s]|和/).filter(Boolean).some(tok => {
+      const z = /^([A-Za-z]+)(\d)～[A-Za-z]*(\d)$/.exec(tok);   // Z1～Z5：Z2、Z3、Z4 也算
+      if (z) return new RegExp("(^|[^A-Za-z])" + z[1] + "[" + z[2] + "-" + z[3] + "]", "i").test(text);
+      if (!/^[A-Za-z]+$/.test(tok)) return text.indexOf(tok) >= 0 || (tok === "'" && /[’′]/.test(text));
+      return tok.length > 1 ? new RegExp("(^|[^A-Za-z])" + tok + "([^A-Za-z]|$)", "i").test(text)
+        : new RegExp("(^|[^A-Za-z0-9.])" + tok + "([^A-Za-z]|$)").test(text);   // 單一個字母：前面是數字的（400M 的 M 是公尺）不算
+    });
     const hit = all.filter(a => has(a.k)), list = hit.length ? hit : all;
-    const was = box.querySelector("details"), open = was && was.open;
-    box.innerHTML = '<details class="prevw"' + (open ? " open" : "") + '><summary>看不懂菜單上的縮寫？點這裡</summary><table class="abbr">' + list.map(a => '<tr><th>' + esc(a.k) + '</th><td><b>' + esc(a.n) + '</b><br><span class="sub">' + esc(a.d) + '</span></td></tr>').join("") + '</table>' +
+    const was = box.querySelector("details"), open = was ? was.open : !!st.abbrOpen;
+    box.innerHTML = '<details class="prevw" id="abbrD"' + (open ? " open" : "") + ' style="margin:0 0 10px"><summary>看不懂縮寫？' + (hit.length ? '這週用到：' + esc(hit.map(a => a.k).join("、")) : '點這裡看對照表') + '</summary><table class="abbr">' + list.map(a => '<tr><th>' + esc(a.k) + '</th><td><b>' + esc(a.n) + '</b><br><span class="sub">' + esc(a.d) + '</span></td></tr>').join("") + '</table>' +
       '<p class="sub">' + (hit.length ? '這裡只列這週菜單用到的；' : '') + '完整的對照表在「跟練影片」分頁最下面。</p></details>';
+    box.querySelector("details").addEventListener("toggle", e => { st.abbrOpen = e.target.open; });
   }
   function prevHtml(){
-    const prev = runOf().prev || [];
-    return !prev.length ? "" : '<details class="prevw"><summary>之前的菜單</summary>' + prev.map(m => '<div class="pw"><b>' + esc(wkLabel(m.week)) + '</b>　完成 ' + m.done + '／' + m.items.length +
-      m.items.map(x => '<div class="sl' + (x.done ? '' : ' past') + '">' + (x.done ? "✓ " : "・ ") + esc(x.t) + (x.done && (x.pain != null || x.note) ? '　<span class="sub">' + esc([x.pain != null ? "痠痛 " + x.pain : "", x.note].filter(Boolean).join("・")) + '</span>' : '') + '</div>').join("") + '</div>').join("") + '</details>';
+    const prev = runOf().prev || [], last = addDay(monOf(today()), -7);
+    return !prev.length ? "" : '<details class="prevw" id="prevMenus"' + (st.prevOpen ? " open" : "") + '><summary>之前的菜單' + (prev[0].week === last && prev[0].done < prev[0].items.length ? '（上週的還可以補勾）' : '') + '</summary>' + prev.map(m => '<div class="pw"><b>' + esc(wkLabel(m.week)) + '</b>　完成 ' + m.done + '／' + m.items.length + (m.week === last ? '<span class="sub" style="margin:0">　上週的還可以補勾</span>' : '') +
+      m.items.map(x => '<div class="sl' + (x.done ? '' : ' past') + '">' + (m.week === last ? '<button type="button" class="pk" data-pw="' + esc(m.week) + '" data-pi="' + x.i + '" aria-pressed="' + x.done + '" aria-label="' + (x.done ? "已完成，點一下取消" : "補打勾") + '">' + (x.done ? "✓" : "") + '</button>' : (x.done ? "✓ " : "・ ")) + esc(x.t) + (x.done && (x.pain != null || x.note) ? '　<span class="sub">' + esc([x.pain != null ? "痠痛 " + x.pain : "", x.note].filter(Boolean).join("・")) + '</span>' : '') + '</div>').join("") + '</div>').join("") + '</details>';
   }
   const RUN_TYPES = [["E", "E 輕鬆跑"], ["L", "L／LSD 長距離"], ["M", "M 馬拉松配速"], ["T", "T 閾值跑"], ["I", "I 間歇"], ["R", "R 快速反覆跑"], ["jog", "jog 慢跑恢復"], ["比賽", "比賽"], ["其他", "其他"]];
   function runFormHtml(){
     return '<div class="row3"><label>日期<input type="date" id="rDate" class="in" min="' + addDay(today(), -60) + '" max="' + today() + '" value="' + today() + '"></label>' +
       '<label>距離（公里）<input type="number" id="rKm" class="in" inputmode="decimal" min="0.1" max="100" step="0.01" placeholder="例：5.5"></label></div>' +
-      '<label class="f">跑了多久<span class="sub" style="font-weight:400">（花的時間，不是幾點跑）</span></label><div class="row3"><label><input type="number" id="rH" class="in" inputmode="numeric" min="0" max="23" placeholder="沒有免填">時</label><label><input type="number" id="rM" class="in" inputmode="numeric" min="0" max="59" placeholder="例：45">分</label><label><input type="number" id="rS" class="in" inputmode="numeric" min="0" max="59" placeholder="免填">秒</label></div>' +
+      '<label class="f">跑了多久<span class="sub" style="font-weight:400">（花的時間，不是幾點跑）</span></label><div class="row3"><label><input type="number" id="rH" class="in" inputmode="numeric" min="0" max="23" placeholder="沒有免填" aria-label="時">時</label><label><input type="number" id="rM" class="in" inputmode="numeric" min="0" max="59" placeholder="例：45" aria-label="分">分</label><label><input type="number" id="rS" class="in" inputmode="numeric" min="0" max="59" placeholder="免填" aria-label="秒">秒</label></div>' +
       '<label class="f" for="rType">課表類型</label><select id="rType"><option value="">（不選）</option>' + RUN_TYPES.map(x => '<option value="' + esc(x[0]) + '">' + esc(x[1]) + '</option>').join("") + '</select>' +
       '<label class="f" for="rNote">感覺如何（可以不寫）</label><textarea id="rNote" maxlength="200" placeholder="例如：最後 2 公里小腿有點緊"></textarea>' +
-      '<p class="sub" id="rPace"></p><button class="btn" type="button" id="rSend">記錄這次跑步</button><p class="sub" id="rMsg"></p>';
+      '<p class="sub" id="rPace"></p><p class="sub" id="rMsg" role="status"></p><button class="btn" type="button" id="rSend" style="margin-top:10px">記錄這次跑步</button>';
   }
-  function runSec(){ return (Number($("rH").value) || 0) * 3600 + (Number($("rM").value) || 0) * 60 + (Number($("rS").value) || 0); }
+  function runSec(){ return intIn("rH", 23) * 3600 + intIn("rM", 59) * 60 + intIn("rS", 59); }
   function bindRunForm(){
-    const upd = () => { $("rPace").textContent = paceOf(Number($("rKm").value), runSec()) ? "配速 " + paceOf(Number($("rKm").value), runSec()) : ""; };
+    const upd = () => { const p = paceOf(Number($("rKm").value), runSec()); $("rPace").textContent = p ? "配速 " + p : ""; };
     ["rKm", "rH", "rM", "rS"].forEach(id => $(id).addEventListener("input", upd));
     $("rSend").addEventListener("click", async () => {
-      const msg = $("rMsg"), btn = $("rSend"), km = Number($("rKm").value), sec = runSec(), d = $("rDate").value;
-      msg.className = "sub err";
-      if (!d) { msg.textContent = "請選日期。"; return; }
-      if (!(km > 0 && km <= 100)) { msg.textContent = $("rKm").value ? "距離最多 100 公里。" : "請填距離，只要填數字，例如 5 或 5.5。"; return; }
-      if (d > today()) { msg.textContent = ERR.run_date; return; }
-      if (!(sec > 0)) { msg.textContent = "請填跑了多久（至少填分鐘）。"; return; }
-      if (sec / km < 120 || sec / km > 1500) { msg.textContent = ERR.bad_pace; return; }
-      btn.disabled = true; btn.textContent = "送出中…"; msg.textContent = "";
-      try {
-        const res = await api("runlog", { d, km, sec, type: $("rType").value, note: $("rNote").value });
-        if (!res.ok) throw new Error(errText(res));
-        st.me.run.runs = res.runs; renderRuns();
-        ["rKm", "rH", "rM", "rS", "rNote"].forEach(id => $(id).value = ""); upd();
-        msg.className = "sub ok"; msg.textContent = res.dup ? "這筆剛剛已經記過了，沒有重複記。" : "記錄好了。";
-      } catch (err) { msg.textContent = err.message; }
-      btn.disabled = false; btn.textContent = "記錄這次跑步";
+      const btn = $("rSend"), km = Number($("rKm").value), sec = runSec(), d = $("rDate").value, bad = t => say("rMsg", "err", t);
+      if (!d) { bad("請選日期。"); return; }
+      if (!(km > 0 && km <= 100)) { bad($("rKm").value ? "距離最多 100 公里。" : "請填距離，只要填數字，例如 5 或 5.5。"); return; }
+      if (d > today()) { bad(ERR.run_date); return; }
+      if (isNaN(sec)) { bad("時間請填整數：時 0–23、分 0–59、秒 0–59。"); return; }
+      if (!(sec > 0)) { bad("請填跑了多久（至少填分鐘）。"); return; }
+      if (sec / km < 120 || sec / km > 1500) { bad(ERR.bad_pace); return; }
+      btn.disabled = true; btn.textContent = "送出中…"; say("rMsg", "", "");
+      let res = null, fail2 = "";
+      try { res = await api("runlog", { d, km, sec, type: $("rType").value, note: $("rNote").value }); if (!res.ok) fail2 = errText(res); } catch (err) { fail2 = err.message; }
+      if ($("rSend")) { $("rSend").disabled = false; $("rSend").textContent = "記錄這次跑步"; }
+      if (fail2) { say("rMsg", "err", fail2); return; }
+      st.me.run.runs = res.runs; drDrop("#rKm", "#rH", "#rM", "#rS", "#rNote", "#rType", "#rDate");
+      if ($("runs")) renderRuns();
+      if ($("rKm")) { ["rKm", "rH", "rM", "rS", "rNote"].forEach(id => $(id).value = ""); upd(); }
+      say("rMsg", "ok", res.dup ? "這筆剛剛已經記過了，沒有重複記。" : "記錄好了，在下面的「額外加跑的紀錄」。");
     });
   }
   function renderRuns(){
@@ -715,61 +884,68 @@
   const evMyText = (e, my) => !my ? "沒有回覆" : evOptLabel(e, my.opt) + (my.guests ? "・攜伴 " + my.guests + " 位" : "") + (my.note ? "・" + my.note : "");
   function renderEv(){
     const box = $("evBox"); if (!box) return;
-    const ev = evOf(), ed = st.evEdit || (st.evEdit = {});
-    if (!ev.up.length) { box.innerHTML = ""; return; }
+    const ev = evOf(), ed = st.evEdit || (st.evEdit = {}), fl = st.evFlash || (st.evFlash = {});
+    if (!ev.up.length) { box.innerHTML = ""; renderTodo(); return; }
+    const info = e => (e.info ? '<div class="evinfo">' + rich(e.info) + '</div>' : '') + (e.map ? '<a class="tlink" style="padding:0" href="' + esc(e.map) + '" target="_blank" rel="noopener">開地圖看集合地點</a>' : '');
     box.innerHTML = '<h2>團練</h2>' + ev.up.map(e => {
-      const my = e.my, form = e.open && (!my || ed[e.id]), cur = ed[e.id] || (my ? { opt: my.opt, guests: my.guests, note: my.note } : { opt: "", guests: 0, note: "" });
+      const my = e.my, form = !e.off && e.open && (!my || ed[e.id]), cur = ed[e.id] || (my ? { opt: my.opt, guests: my.guests, note: my.note } : { opt: "", guests: 0, note: "" });
       const dueTxt = dLabel(e.due.slice(0, 10)) + " " + e.due.slice(11);
       const optBtn = (o, label, n) => '<button type="button" data-o="' + o + '" aria-pressed="' + (cur.opt === o) + '">' + esc(label) + '<small>' + n + ' 人</small></button>';
-      return '<div class="ev' + (e.open && !my ? ' todo' : '') + '" data-ev="' + esc(e.id) + '">' +
-        '<div class="evt">' + esc(e.title) + (e.off ? '<span class="evtag off">已取消</span>' : e.open && !my ? '<span class="evtag">還沒回覆</span>' : '') + '</div>' +
-        '<div class="what">' + esc(evWhen(e)) + '・' + esc(e.place) + '</div>' +
-        (e.info ? '<div class="evinfo">' + esc(e.info) + '</div>' : '') +
-        (e.map ? '<a class="tlink" style="padding:0" href="' + esc(e.map) + '" target="_blank" rel="noopener">開地圖看集合地點</a>' : '') +
-        (e.off ? '<p class="sub err">這場團練已經取消了。</p>' :
-          form ? '<p class="sub">回覆截止：' + esc(dueTxt) + '，截止前都可以改。</p>' +
-            '<div class="seg evo">' + e.opts.map((x, i) => optBtn(String(i), x, e.counts[i])).join("") + optBtn("no", "不參加", e.no) + '</div>' +
-            '<div class="evx"' + (cur.opt === "" || cur.opt === "no" ? ' hidden' : '') + '><label class="f">攜伴人數（沒有就不用選）</label><select data-g>' + [0, 1, 2, 3, 4, 5].map(n => '<option value="' + n + '"' + (Number(cur.guests) === n ? ' selected' : '') + '>' + (n ? n + ' 位' : '不攜伴') + '</option>').join("") + '</select></div>' +
-            '<label class="f">備註（可以不寫）</label><input class="in" data-n maxlength="100" placeholder="例如：會晚到 10 分鐘、吃素" value="' + esc(cur.note) + '">' +
-            '<button class="btn" type="button" data-send>' + (my ? '更新回覆' : '送出回覆') + '</button>' + (my ? '<button type="button" class="tlink" data-back style="margin-top:10px">不改了</button>' : '') + '<p class="sub err" data-msg></p>'
+      const flash = fl[e.id] ? '<p class="pbflash" role="status" style="margin-top:10px">' + esc(fl[e.id]) + '</p>' : '';
+      const head = '<div class="evt">' + esc(e.title) + (e.off ? '<span class="evtag off">已取消</span>' : !e.open ? '<span class="evtag">已截止</span>' : my ? '<span class="evtag good">已回覆</span>' : '<span class="evtag">還沒回覆</span>') + '</div>' +
+        '<div class="what">' + esc(evWhen(e)) + '・' + esc(e.place) + '</div>';
+      if (form) return '<div class="ev' + (my ? '' : ' todo') + '" data-ev="' + esc(e.id) + '">' + head + info(e) +
+        '<p class="sub">回覆截止：' + esc(dueTxt) + '，截止前都可以改。</p>' +
+        '<div class="seg evo" role="group" aria-label="要不要參加">' + e.opts.map((x, i) => optBtn(String(i), x, e.counts[i])).join("") + optBtn("no", "不參加", e.no) + '</div>' +
+        '<div class="evx"' + (cur.opt === "" || cur.opt === "no" ? ' hidden' : '') + '><label class="f">攜伴人數（沒有就不用選）</label><select data-g aria-label="攜伴人數">' + [0, 1, 2, 3, 4, 5].map(n => '<option value="' + n + '"' + (Number(cur.guests) === n ? ' selected' : '') + '>' + (n ? n + ' 位' : '不攜伴') + '</option>').join("") + '</select></div>' +
+        '<label class="f">備註（可以不寫）</label><input class="in" data-n maxlength="100" aria-label="備註" placeholder="例如：會晚到 10 分鐘、吃素" value="' + esc(cur.note) + '">' +
+        '<p class="sub err" data-msg role="alert"></p><button class="btn" type="button" data-send style="margin-top:10px">' + (my ? '更新回覆' : '送出回覆') + '</button>' + (my ? '<button type="button" class="tlink" data-back style="margin-top:10px">不改了</button>' : '') + '</div>';
+      // 已經回覆、已截止、已取消：收成兩三行，細節點開再看
+      return '<div class="ev" data-ev="' + esc(e.id) + '">' + head + flash +
+        (e.off ? '<p class="sub err">這場團練已經取消了。' + (my ? '你原本的回覆：' + esc(evMyText(e, my)) : '') + '</p>'
           : '<p class="evmy">你的回覆：' + esc(evMyText(e, my)) + '</p>' +
-            '<p class="sub">' + esc(e.opts.map((x, i) => x + " " + e.counts[i] + " 人").concat("不參加 " + e.no + " 人").join("・")) + '</p>' +
-            (e.open ? '<p class="sub">回覆截止：' + esc(dueTxt) + '　<button type="button" class="tlink" data-edit>修改回覆</button></p>' : '<p class="sub">回覆已經截止' + (my ? '' : '；還想參加的話請在 LINE 跟教練說') + '。</p>')) +
+            (e.open ? '<p class="sub">回覆截止：' + esc(dueTxt) + '　<button type="button" class="tlink" data-edit>修改回覆</button></p>' : '<p class="sub">回覆已經截止' + (my ? '，要改請在 LINE 跟教練說' : '；還想參加的話請在 LINE 跟教練說') + '。</p>')) +
+        (e.off ? '' : '<details class="prevw" id="evd' + esc(e.id) + '"><summary>集合說明與目前人數</summary>' + info(e) + '<p class="sub">' + esc(e.opts.map((x, i) => x + " " + e.counts[i] + " 人").concat("不參加 " + e.no + " 人").join("・")) + '</p></details>') +
         '</div>';
     }).join("");
+    st.evFlash = {};
+    const cardOf = el => { const card = el.closest("[data-ev]"), e = card && evOf().up.find(x => x.id === card.dataset.ev); return e ? { card, e, id: e.id } : null; };
+    const keep = (card, e) => { const c = ed[e.id] || (ed[e.id] = e.my ? { opt: e.my.opt, guests: e.my.guests, note: e.my.note } : { opt: "", guests: 0, note: "" }); const g = card.querySelector("[data-g]"), n = card.querySelector("[data-n]"); if (g) c.guests = Number(g.value) || 0; if (n) c.note = n.value; return c; };
+    box.oninput = box.onchange = ev2 => { const x = cardOf(ev2.target); if (x && ev2.target.closest("[data-g], [data-n]")) keep(x.card, x.e); };   // 打字、選人數當下就記住，畫面重畫也不會不見
     box.onclick = async ev2 => {
-      const card = ev2.target.closest("[data-ev]"); if (!card) return;
-      const id = card.dataset.ev, e = evOf().up.find(x => x.id === id); if (!e) return;
-      const keep = () => { const c = ed[id] || (ed[id] = e.my ? { opt: e.my.opt, guests: e.my.guests, note: e.my.note } : { opt: "", guests: 0, note: "" }); const g = card.querySelector("[data-g]"), n = card.querySelector("[data-n]"); if (g) c.guests = Number(g.value) || 0; if (n) c.note = n.value; return c; };
+      const x = cardOf(ev2.target); if (!x) return;
+      const card = x.card, e = x.e, id = x.id;
       if (ev2.target.closest("[data-edit]")) { ed[id] = { opt: e.my.opt, guests: e.my.guests, note: e.my.note }; renderEv(); return; }
       if (ev2.target.closest("[data-back]")) { delete ed[id]; renderEv(); return; }
       const ob = ev2.target.closest("[data-o]");
-      if (ob) { keep().opt = ob.dataset.o; renderEv(); return; }
+      if (ob) { keep(card, e).opt = ob.dataset.o; renderEv(); return; }
       const sb = ev2.target.closest("[data-send]"); if (!sb) return;
-      const c = keep(), msg = card.querySelector("[data-msg]");
-      if (c.opt === "") { msg.textContent = "請先點一個選項。"; return; }
-      sb.disabled = true; sb.textContent = "送出中…";
-      try {
-        const d = await api("evreply", { id, opt: c.opt, guests: c.opt === "no" ? 0 : c.guests, note: c.note });
-        if (d.ev) st.me.run.ev = d.ev;
-        if (!d.ok) { if (d.ev) { delete ed[id]; renderEv(); renderEvPast(); alert(errText(d)); return; } throw new Error(errText(d)); }
-        delete ed[id]; renderEv(); renderEvPast();
-      } catch (err) { msg.textContent = err.message; sb.disabled = false; sb.textContent = e.my ? "更新回覆" : "送出回覆"; }
+      const c = keep(card, e), msg = card.querySelector("[data-msg]");
+      if (c.opt === "") { msg.textContent = "請先點一個選項。"; seen(msg); return; }
+      sb.disabled = true; sb.textContent = "送出中…"; msg.textContent = "";
+      let d = null, bad = "";
+      try { d = await api("evreply", { id, opt: c.opt, guests: c.opt === "no" ? 0 : c.guests, note: c.note }); if (!d.ok) bad = errText(d); } catch (err) { bad = err.message; }
+      if (d && d.ev) st.me.run.ev = d.ev;
+      if (bad && !(d && d.ev)) { if (sb.isConnected) { sb.disabled = false; sb.textContent = e.my ? "更新回覆" : "送出回覆"; msg.textContent = bad; seen(msg); } else st.evFlash[id] = bad; return; }
+      delete ed[id];
+      st.evFlash[id] = bad || "回覆送出了，截止前都可以再改。";
+      if ($("evBox")) { renderEv(); renderEvPast(); const nc = document.querySelector('[data-ev="' + id.replace(/["\\]/g, "") + '"]'); if (nc) seen(nc); }
     };
+    renderTodo();
   }
   function renderEvPast(){
     const box = $("evPast"); if (!box) return;
     const past = evOf().past || [];
-    box.innerHTML = past.length ? '<details class="prevw"><summary>之前的團練</summary>' + past.map(e => '<div class="sl">' + esc(evWhen(e)) + '　' + esc(e.title) + '<br><span class="sub" style="margin:0">' + esc(e.place) + '・我的回覆：' + esc(evMyText(e, e.my)) + '</span></div>').join("") + '</details>' : '';
+    box.innerHTML = past.length ? '<details class="prevw" id="evPastD"><summary>之前的團練</summary>' + past.map(e => '<div class="sl">' + esc(evWhen(e)) + '　' + esc(e.title) + '<br><span class="sub" style="margin:0">' + esc(e.place) + '・我的回覆：' + esc(evMyText(e, e.my)) + '</span></div>').join("") + '</details>' : '';
   }
-
   /* ---------- 賽事成績與 PB：每個距離一張卡片，顯示最快的那一場 ---------- */
   const RACE_KINDS = ["全馬", "半馬", "10K", "5K", "其他"], RACE_KM = { "全馬": 42.195, "半馬": 21.0975, "10K": 10, "5K": 5 };
-  const raceGroup = r => r.kind === "其他" ? r.km + " 公里" : r.kind;
+  // 「其他距離」填 42.2、21.1 這種，跟全馬、半馬算同一個距離（PB 不會分成兩張卡片）
+  const raceGroup = r => { if (r.kind !== "其他") return r.kind; const n = Object.keys(RACE_KM).find(k => Math.abs(RACE_KM[k] - r.km) <= (RACE_KM[k] > 20 ? 0.25 : 0.05)); return n || r.km + " 公里"; };
   function pbList(races){
     const best = {};
     races.forEach(r => { const g = raceGroup(r); if (!best[g] || r.sec < best[g].sec || (r.sec === best[g].sec && r.date < best[g].date)) best[g] = r; });
-    return Object.keys(best).map(g => ({ g, r: best[g] })).sort((a, b) => { const ia = RACE_KINDS.indexOf(a.r.kind), ib = RACE_KINDS.indexOf(b.r.kind); return ia !== ib ? ia - ib : b.r.km - a.r.km; });
+    return Object.keys(best).map(g => ({ g, r: best[g] })).sort((a, b) => { const ia = RACE_KINDS.indexOf(a.g) < 0 ? 9 : RACE_KINDS.indexOf(a.g), ib = RACE_KINDS.indexOf(b.g) < 0 ? 9 : RACE_KINDS.indexOf(b.g); return ia !== ib ? ia - ib : b.r.km - a.r.km; });
   }
   const pbHtml = () => '<h2>我的最佳成績</h2><div id="pbBox"></div>';
   function raceFormHtml(){
@@ -777,58 +953,163 @@
       '<div class="row3"><label>比賽日期<input type="date" id="rcDate" class="in" max="' + today() + '"></label>' +
       '<label>距離<select id="rcKind">' + RACE_KINDS.map(k => '<option value="' + k + '">' + (k === "其他" ? "其他距離" : k) + '</option>').join("") + '</select></label></div>' +
       '<div id="rcKmWrap" hidden><label class="f" for="rcKm">幾公里</label><input type="number" id="rcKm" class="in" inputmode="decimal" min="0.1" max="300" step="0.01" placeholder="例：30"></div>' +
-      '<label class="f">完賽時間</label><div class="row3"><label><input type="number" id="rcH" class="in" inputmode="numeric" min="0" max="99" placeholder="0">時</label><label><input type="number" id="rcM" class="in" inputmode="numeric" min="0" max="59" placeholder="例：58">分</label><label><input type="number" id="rcS" class="in" inputmode="numeric" min="0" max="59" placeholder="例：30">秒</label></div>' +
+      '<label class="f">完賽時間</label><div class="row3"><label><input type="number" id="rcH" class="in" inputmode="numeric" min="0" max="99" placeholder="0" aria-label="時">時</label><label><input type="number" id="rcM" class="in" inputmode="numeric" min="0" max="59" placeholder="例：58" aria-label="分">分</label><label><input type="number" id="rcS" class="in" inputmode="numeric" min="0" max="59" placeholder="例：30" aria-label="秒">秒</label></div>' +
       '<label class="f" for="rcNote">心得（可以不寫）</label><textarea id="rcNote" maxlength="200" placeholder="例如：後半段掉速、天氣很熱"></textarea>' +
-      '<p class="sub" id="rcPace"></p><button class="btn" type="button" id="rcSend">記下這場成績</button><button type="button" class="tlink" id="rcCancel" style="margin-top:10px" hidden>不改了</button><p class="sub" id="rcMsg"></p>';
+      '<p class="sub" id="rcPace"></p><p class="sub" id="rcMsg" role="status"></p><button class="btn" type="button" id="rcSend" style="margin-top:10px">記下這場成績</button><button type="button" class="tlink" id="rcCancel" style="margin-top:10px" hidden>不改了</button>';
   }
   function renderPb(flash){
     const box = $("pbBox"); if (!box) return;
     const races = st.me.races || [], pbs = pbList(races);
-    box.innerHTML = (flash ? '<p class="pbflash">' + esc(flash) + '</p>' : '') +
+    box.innerHTML = (flash ? '<p class="pbflash" role="status">' + esc(flash) + '</p>' : '') +
       (pbs.length ? '<div class="pbs">' + pbs.map(x => '<div class="pb"><div class="pbk">' + esc(x.g) + '</div><div class="pbt">' + esc(durOf(x.r.sec)) + '</div><div class="what">' + esc(x.r.name) + '<br>' + esc(x.r.date.replace(/-/g, "/")) + '・' + esc(paceOf(x.r.km, x.r.sec)) + '</div></div>').join("") + '</div>'
         : '<p class="sub">還沒有成績。記下第一場，這裡就會出現你每個距離的最佳成績。</p>') +
       '<details class="prevw" id="rcAdd"><summary>新增一場成績</summary>' + raceFormHtml() + '</details>' +
       (races.length ? '<details class="prevw" id="rcAll"' + (st.rcAllOpen ? ' open' : '') + '><summary>全部成績（' + races.length + ' 場）</summary>' + races.map(r => { const pb = pbs.some(x => x.r.id === r.id);
         return '<div class="bk" style="border:0;border-top:1px dashed var(--line);border-radius:0;padding:10px 0;margin:0"><div class="grow"><div class="when" style="font-size:15px">' + esc(r.name) + (pb ? '<span class="evtag">PB</span>' : '') + '</div><div class="what">' + esc(r.date.replace(/-/g, "/")) + '・' + esc(raceGroup(r)) + '・' + esc(durOf(r.sec)) + (r.note ? '<br>' + esc(r.note) : '') + (r.by ? '<br>' + esc(r.by) + ' 幫你記的' : '') + '</div></div>' +
           '<button type="button" class="tlink" data-re="' + esc(r.id) + '">修改</button><button type="button" class="link" data-rd="' + esc(r.id) + '">刪除</button></div>'; }).join("") + '</details>' : '');
-    const sec = () => (Number($("rcH").value) || 0) * 3600 + (Number($("rcM").value) || 0) * 60 + (Number($("rcS").value) || 0);
+    const sec = () => intIn("rcH", 99) * 3600 + intIn("rcM", 59) * 60 + intIn("rcS", 59);
     const km = () => $("rcKind").value === "其他" ? Number($("rcKm").value) : RACE_KM[$("rcKind").value];
     const upd = () => { $("rcKmWrap").hidden = $("rcKind").value !== "其他"; const p = paceOf(km(), sec()); $("rcPace").textContent = p ? "平均配速 " + p : ""; };
     ["rcKind", "rcKm", "rcH", "rcM", "rcS"].forEach(id => $(id).addEventListener("input", upd));
     const fill = r => { $("rcName").value = r ? r.name : ""; $("rcDate").value = r ? r.date : ""; $("rcKind").value = r ? r.kind : "全馬"; $("rcKm").value = r && r.kind === "其他" ? r.km : ""; $("rcH").value = r ? Math.floor(r.sec / 3600) || "" : ""; $("rcM").value = r ? Math.floor(r.sec % 3600 / 60) : ""; $("rcS").value = r ? r.sec % 60 : ""; $("rcNote").value = r ? r.note : "";
       st.rcEdit = r ? r.id : ""; $("rcSend").textContent = r ? "儲存修改" : "記下這場成績"; $("rcCancel").hidden = !r; $("rcMsg").textContent = ""; $("rcAdd").querySelector("summary").textContent = r ? "修改這場成績" : "新增一場成績"; upd(); };
     if (st.rcEdit) { const r = races.find(x => x.id === st.rcEdit); if (r) { fill(r); $("rcAdd").open = true; } else st.rcEdit = ""; }
-    $("rcCancel").addEventListener("click", () => { fill(null); $("rcAdd").open = false; });
+    $("rcCancel").addEventListener("click", () => { drDrop("#rc", "d#rcAdd"); fill(null); $("rcAdd").open = false; });
     if ($("rcAll")) $("rcAll").addEventListener("toggle", () => { st.rcAllOpen = $("rcAll").open; });
     box.onclick = async e => {
       const eb = e.target.closest("[data-re]"), db = e.target.closest("[data-rd]");
-      if (eb) { const r = races.find(x => x.id === eb.dataset.re); if (!r) return; fill(r); $("rcAdd").open = true; $("rcAdd").scrollIntoView({ block: "start", behavior: "smooth" }); return; }
+      if (eb) { const r = races.find(x => x.id === eb.dataset.re); if (!r) return; drDrop("#rc"); fill(r); $("rcAdd").open = true; $("rcAdd").scrollIntoView({ block: "start", behavior: "smooth" }); return; }
       if (db) {
-        const r = races.find(x => x.id === db.dataset.rd); if (!r || !confirm("刪除「" + r.name + "」（" + r.date + "）這場成績？")) return;
+        const r = races.find(x => x.id === db.dataset.rd); if (!r || !confirm("刪除「" + r.name + "」（" + r.date + "）這場成績？刪了不能復原。")) return;
         db.disabled = true;
-        try { const d = await api("racedel", { id: r.id }); if (!d.ok) throw new Error(errText(d)); st.me.races = d.races; if (st.rcEdit === r.id) st.rcEdit = ""; renderPb("刪掉了。"); }
+        try { const d = await api("racedel", { id: r.id }); if (!d.ok) throw new Error(errText(d)); st.me.races = d.races; if (st.rcEdit === r.id) { st.rcEdit = ""; drDrop("#rc", "d#rcAdd"); } if ($("pbBox")) { drSave($("pbBox")); renderPb("刪掉了。"); drLoad($("pbBox")); seen($("pbBox")); } }
         catch (err) { alert(err.message); db.disabled = false; }
       }
     };
     $("rcSend").addEventListener("click", async () => {
-      const msg = $("rcMsg"), btn = $("rcSend"), name = $("rcName").value.trim(), date = $("rcDate").value, kind = $("rcKind").value, k = km(), s = sec();
-      msg.className = "sub err";
-      if (!name) { msg.textContent = ERR.race_name; return; }
-      if (!date || date > today()) { msg.textContent = ERR.race_date; return; }
-      if (!(k > 0 && k <= 300)) { msg.textContent = ERR.race_km; return; }
-      if (!(s > 0) || s / k < 100 || s / k > 3600) { msg.textContent = ERR.race_time; return; }
-      const label = btn.textContent, editing = st.rcEdit, g = kind === "其他" ? (Math.round(k * 100) / 100) + " 公里" : kind;
-      const before = pbList((st.me.races || []).filter(r => r.id !== editing)).find(x => x.g === g);
-      btn.disabled = true; btn.textContent = "送出中…"; msg.textContent = "";
-      try {
-        const d = await api("racesave", { id: editing || "", name, date, kind, km: k, sec: s, note: $("rcNote").value });
-        if (!d.ok) { if (d.races) st.me.races = d.races; throw new Error(errText(d)); }
-        st.me.races = d.races; st.rcEdit = "";
-        renderPb(d.dup ? "這場剛剛已經記過了，沒有重複記。" : !before ? "記好了！這是你" + g + "的第一筆成績。" : s < before.r.sec ? "破 PB 了！" + g + "進步 " + durOf(before.r.sec - s) + "，恭喜！" : editing ? "改好了。" : "記好了。");
-      } catch (err) { msg.textContent = err.message; btn.disabled = false; btn.textContent = label; }
+      const btn = $("rcSend"), name = $("rcName").value.trim(), date = $("rcDate").value, kind = $("rcKind").value, k = km(), s = sec(), bad = t => say("rcMsg", "err", t);
+      if (!name) { bad(ERR.race_name); return; }
+      if (!date || date > today()) { bad(ERR.race_date); return; }
+      if (!(k > 0 && k <= 300)) { bad(ERR.race_km); return; }
+      if (isNaN(s)) { bad("完賽時間請填整數：分和秒是 0 到 59（例如 3 小時 58 分 30 秒）。"); return; }
+      if (!(s > 0) || s / k < 100 || s / k > 3600) { bad(ERR.race_time); return; }
+      const label = btn.textContent, editing = st.rcEdit, g = raceGroup({ kind, km: Math.round(k * 100) / 100 });
+      const old = pbList(st.me.races || []).find(x => x.g === g);   // 這個距離原本的最佳成績（包含正在改的這一筆）
+      btn.disabled = true; btn.textContent = "送出中…"; say("rcMsg", "", "");
+      let d = null, fail2 = "";
+      try { d = await api("racesave", { id: editing || "", name, date, kind, km: k, sec: s, note: $("rcNote").value }); if (!d.ok) fail2 = errText(d); } catch (err) { fail2 = err.message; }
+      if (d && d.races) st.me.races = d.races;
+      if (fail2) { if ($("rcSend")) { $("rcSend").disabled = false; $("rcSend").textContent = label; } say("rcMsg", "err", fail2); return; }
+      st.rcEdit = ""; drDrop("#rc", "d#rcAdd");
+      const text = d.dup ? "這場剛剛已經記過了，沒有重複記。"
+        : editing ? "改好了。" + (old && old.r.id !== editing && s < old.r.sec ? "這一場現在是你" + g + "的最佳成績。" : "")
+        : !old ? "記好了！這是你" + g + "的第一筆成績。" : s < old.r.sec ? "破 PB 了！" + g + "進步 " + durOf(old.r.sec - s) + "，恭喜！" : "記好了。";
+      if ($("pbBox")) { renderPb(text); seen($("pbBox")); } else LATE.rcMsg = ["ok", text];
     });
   }
-
+  /* ---------- 今天的身體狀況：跑班學員每天回報一次睡眠和疲勞，只能填今天 ---------- */
+  const DAY_PARTS = ["腳底", "腳踝", "小腿", "膝蓋", "大腿前側", "大腿後側", "臀部／髖", "下背", "肩頸", "其他"];
+  const dayNow = () => { const a = (st.me && st.me.today) || "", b = today(); return a > b ? a : b; };   // 後端給的今天和手機算的台北今天，取比較晚的：頁面開著過夜也不會停在昨天
+  const dayShift = (date, n) => { const [y, m, d] = date.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
+  const hmMin = t => /^\d{2}:\d{2}/.test(t || "") ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)) : NaN;
+  const sleepMin = (bed, up) => { const a = hmMin(bed), b = hmMin(up); return isNaN(a) || isNaN(b) ? NaN : (b - a + 1440) % 1440; };
+  const sleepText = m => Math.floor(m / 60) + " 小時" + (m % 60 ? " " + (m % 60) + " 分" : "");
+  const md = date => date.slice(5).replace("-", "/");
+  const dayLine = x => "睡 " + sleepText(x.min) + "（" + x.bed + "–" + x.up + "）" + (x.score != null ? "・睡眠分數 " + x.score : "") + "・疲勞 " + x.tired + (x.sore.length ? "・痠痛：" + x.sore.join("、") : "") + (x.note ? "・" + x.note : "");
+  function dayChart(list, end){
+    const days = Array.from({ length: 14 }, (_, k) => dayShift(end, k - 13)), by = {};
+    list.forEach(x => { by[x.date] = x; });
+    const W = 320, L = 24, R = 6, step = (W - L - R) / 14, cx = k => L + step * (k + .5);
+    const ticks = (y, vals) => vals.map(v => '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#E0E6F2"/><text x="' + (L - 5) + '" y="' + (y(v) + 4) + '" font-size="11" text-anchor="end" fill="#64708F">' + v + '</text>').join("");
+    const H = 100, y1 = v => 8 + (16 - Math.min(v, 16)) * (H - 16) / 16, y2 = v => 8 + (10 - v) * (H - 16) / 10;
+    const dates = '<text x="' + L + '" y="' + (H + 12) + '" font-size="11" fill="#64708F">' + esc(md(days[0])) + '</text><text x="' + cx(6) + '" y="' + (H + 12) + '" font-size="11" text-anchor="middle" fill="#64708F">' + esc(md(days[6])) + '</text><text x="' + (W - R) + '" y="' + (H + 12) + '" font-size="11" text-anchor="end" fill="#64708F">今天</text>';
+    const segs = [];   // 疲勞折線：只連相鄰兩天都有填的，中間沒填就斷開
+    days.forEach((d, k) => { if (k && by[d] && by[days[k - 1]]) segs.push('<line x1="' + cx(k - 1) + '" y1="' + y2(by[days[k - 1]].tired) + '" x2="' + cx(k) + '" y2="' + y2(by[d].tired) + '" stroke="#D9722E" stroke-width="2"/>'); });
+    const svg = (label, body) => '<svg viewBox="0 0 ' + W + ' ' + (H + 16) + '" width="100%" style="max-width:460px;display:block" role="img" aria-label="' + label + '">' + body + dates + '</svg>';
+    return '<p class="sub" style="margin:10px 0 2px">睡眠時數（小時）</p>' + svg("最近 14 天的睡眠時數，每天的數字在下面的清單", ticks(y1, [0, 4, 8, 12, 16]) +
+      days.map((d, k) => { if (!by[d]) return ''; const h = Math.max(y1(0) - y1(by[d].min / 60), 4); return '<rect x="' + (cx(k) - step * .32) + '" width="' + (step * .64) + '" y="' + (y1(0) - h) + '" height="' + h + '" rx="2" fill="#2F5199"><title>' + esc(md(d) + "：" + sleepText(by[d].min)) + '</title></rect>'; }).join("")) +
+      '<p class="sub" style="margin:10px 0 2px">疲勞（1 = 精神很好，10 = 累到不行；沒填的日子不連線）</p>' + svg("最近 14 天的疲勞分數，每天的數字在下面的清單", ticks(y2, [1, 5, 10]) + segs.join("") +
+      days.map((d, k) => by[d] ? '<circle cx="' + cx(k) + '" cy="' + y2(by[d].tired) + '" r="3" fill="#D9722E"><title>' + esc(md(d) + "：" + by[d].tired) + '</title></circle>' : '').join(""));
+  }
+  function renderDay(flash){
+    const box = $("dayBox"); if (!box) return;
+    const day = st.me.day; if (!day) { box.innerHTML = ""; return; }
+    if (!flash && st.dayFlash) flash = st.dayFlash;
+    st.dayFlash = "";
+    const now = dayNow(), list = (day.list || []).filter(x => x.date <= now && x.date > dayShift(now, -14)).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)), mine = list.find(x => x.date === now);
+    // 換日了：改到一半的「昨天那筆」不沿用；但還沒送出的新回報留著，改記在今天（不會填到一半整個不見）
+    if (st.dayDraft && st.dayDraft.date !== now) { if (st.dayEdit) { st.dayDraft = null; st.dayEdit = false; } else { st.dayDraft.date = now; if (!flash && !mine) flash = "已經過了午夜，這份回報會記在今天（" + md(now) + "）。"; } }
+    const edit = !mine || st.dayEdit;
+    if (!edit) st.dayDraft = null;
+    const last = list.find(x => x.date < now);
+    const dr = !edit ? null : st.dayDraft || (st.dayDraft = mine ? { date: now, bed: mine.bed, up: mine.up, score: mine.score == null ? "" : String(mine.score), tired: mine.tired, sore: mine.sore.slice(), note: mine.note, ok: false, pre: false, more: !!(mine.sore.length || mine.note) }
+      : { date: now, bed: last ? last.bed : "", up: last ? last.up : "", score: "", tired: 0, sore: [], note: "", ok: false, pre: !!last, more: false });
+    const sending = st.daySending;
+    box.innerHTML = '<h2>今天的身體狀況' + (mine ? '<span class="evtag good">✓ 今天已回報</span>' : '<span class="evtag">今天還沒填</span>') + '</h2>' +
+      (mine ? '' : '<p class="sub" style="margin:0 0 10px">每天起床後花 20 秒填一次，教練會參考來調整訓練建議。自由填寫，不填不影響上課。只能填今天的，過了就不能補，漏掉沒關係。</p>') +
+      (flash ? '<p class="pbflash" role="status">' + esc(flash) + '</p>' : '') +
+      (!edit ? '<div class="ev"><div class="evmy" style="margin-top:0">' + esc(dayLine(mine)) + '</div><button type="button" class="tlink dybtn" id="dyRedo">修改今天的回報</button></div>'
+        : '<div class="ev' + (mine ? '' : ' todo') + '">' +
+          '<div class="row3" style="margin-top:0"><label style="min-width:0" for="dyBed">幾點睡（必填）<input type="time" id="dyBed" class="in" style="min-width:0" value="' + esc(dr.bed) + '"></label><label style="min-width:0" for="dyUp">幾點起床（必填）<input type="time" id="dyUp" class="in" style="min-width:0" value="' + esc(dr.up) + '"></label></div>' +
+          '<p class="sub" id="dyLen" aria-live="polite" style="margin:6px 0 0"></p><p class="sub" style="margin:2px 0 0">填最近這一覺；輪班、白天睡也照填，午睡不用算。</p>' +
+          '<p class="f" id="dyTiredL" style="display:block;font-size:14px;color:var(--sub);margin:18px 0 6px">現在覺得多累？（必填）<br><span style="color:var(--ink)">1 = 精神很好　10 = 累到不行</span></p><div class="pain" id="dyTired" role="group" aria-labelledby="dyTiredL" style="grid-template-columns:repeat(5,minmax(0,1fr))">' + Array.from({ length: 10 }, (_, n) => '<button type="button" data-t="' + (n + 1) + '" aria-pressed="' + (dr.tired === n + 1) + '">' + (n + 1) + '</button>').join("") + '</div>' +
+          '<label class="f" for="dyScore">手錶的睡眠分數（0–100；Garmin、Apple Watch 等，沒有可以不填）</label><input type="text" id="dyScore" class="in" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="例：82" value="' + esc(dr.score) + '">' +
+          '<details class="prevw" id="dyMore"' + (dr.more ? ' open' : '') + '><summary>有痠痛或想補充（可以不填）</summary>' +
+          '<p class="f" id="dySoreL" style="display:block;font-size:14px;color:var(--sub);margin:12px 0 6px">哪裡痠痛（可以選好幾個）</p><div class="seg" id="dySore" role="group" aria-labelledby="dySoreL" style="flex-wrap:wrap">' + DAY_PARTS.map(p => '<button type="button" data-p="' + esc(p) + '" aria-pressed="' + (dr.sore.indexOf(p) >= 0) + '">' + esc(p) + '</button>').join("") + '</div>' +
+          '<label class="f" for="dyNote">備註</label><input type="text" id="dyNote" class="in" maxlength="100" placeholder="例如：昨天加班、有點感冒、其他痠痛的地方" value="' + esc(dr.note) + '"></details>' +
+          (day.seen ? '' : '<label class="chk" id="dyOkL"><input type="checkbox" id="dyOk"' + (dr.ok ? ' checked' : '') + '><span>我同意把睡眠、疲勞、痠痛部位和備註存起來，給跑班教練們追蹤我的狀況。這是自由填寫，之後可以隨時請教練刪除。<a href="privacy.html" target="_blank" rel="noopener">隱私權政策</a></span></label>') +
+          '<div id="dyEnd"></div><p class="sub err" id="dyMsg" role="alert" style="margin:10px 0 0"></p>' +
+          '<button class="btn" type="button" id="dySend" style="margin-top:10px"' + (sending ? ' disabled' : '') + '>' + (sending ? "送出中…" : mine ? "儲存修改" : "送出今天的回報") + '</button>' + (mine ? '<button type="button" class="tlink dybtn" id="dyCancel" style="margin-top:6px">不改了</button>' : '') + '</div>') +
+      (list.length ? '<details class="prevw" id="dyHist"' + (st.dayHistOpen ? ' open' : '') + '><summary>最近 14 天的變化（填了 ' + list.length + ' 天）</summary>' + dayChart(list, now) +
+        list.map(x => '<div class="rp" style="overflow-wrap:anywhere">' + esc(dLabel(x.date)) + '　' + esc(dayLine(x)) + '</div>').join("") + '<p class="sub">沒填的日子不能補填。</p></details>' : '');
+    box.querySelectorAll(".dybtn").forEach(b => { b.style.cssText += ";display:inline-block;padding:10px 8px;min-height:44px"; });
+    if ($("dyHist")) $("dyHist").addEventListener("toggle", () => { st.dayHistOpen = $("dyHist").open; });
+    if ($("dyRedo")) $("dyRedo").addEventListener("click", () => { st.dayEdit = true; st.dayDraft = null; renderDay(); });
+    renderTodo();
+    if (!edit) return;
+    // 提示直接放在出錯的那一格下面（不會被擠到畫面外），並捲到看得到
+    const show = (text, at) => { const msg = $("dyMsg"); if (!msg) return; msg.textContent = text; const spot = text && at ? at : $("dyEnd"); if (spot && spot.nextElementSibling !== msg) spot.after(msg); if (text) msg.scrollIntoView({ block: "center", behavior: "smooth" }); };
+    const len = () => { const m = sleepMin($("dyBed").value, $("dyUp").value), bad = !isNaN(m) && (m < 30 || m > 960), el = $("dyLen");
+      el.textContent = isNaN(m) ? "" : bad ? "算起來是 " + sleepText(m) + "，請確認幾點睡和幾點起床有沒有填反。" : "睡了 " + sleepText(m) + (dr.pre ? "（帶入上次的時間，不一樣再改）" : "");
+      el.className = bad ? "sub err" : "sub"; return m; };
+    len();
+    $("dyBed").addEventListener("input", () => { dr.bed = $("dyBed").value; dr.pre = false; len(); });
+    $("dyUp").addEventListener("input", () => { dr.up = $("dyUp").value; dr.pre = false; len(); });
+    $("dyScore").addEventListener("input", () => { dr.score = $("dyScore").value; });
+    $("dyNote").addEventListener("input", () => { dr.note = $("dyNote").value; });
+    $("dyMore").addEventListener("toggle", () => { dr.more = $("dyMore").open; });
+    if ($("dyOk")) $("dyOk").addEventListener("change", () => { dr.ok = $("dyOk").checked; });
+    $("dyTired").addEventListener("click", e => { const b = e.target.closest("[data-t]"); if (!b) return; dr.tired = Number(b.dataset.t); $("dyTired").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); });
+    $("dySore").addEventListener("click", e => { const b = e.target.closest("[data-p]"); if (!b) return; const k = dr.sore.indexOf(b.dataset.p); if (k >= 0) dr.sore.splice(k, 1); else dr.sore.push(b.dataset.p); b.setAttribute("aria-pressed", String(k < 0)); });
+    if ($("dyCancel")) $("dyCancel").addEventListener("click", () => { st.dayEdit = false; st.dayDraft = null; renderDay(); $("dayBox").scrollIntoView({ block: "start" }); });
+    $("dySend").addEventListener("click", async () => {
+      if (st.daySending) return;
+      if (dayNow() !== now) {   // 填到一半過了午夜
+        if (mine) { st.dayDraft = null; st.dayEdit = false; renderDay("已經是新的一天了。昨天的回報不能再改，請填今天的。"); $("dayBox").scrollIntoView({ block: "start" }); return; }
+      }
+      const btn = $("dySend"), m = len(), scEl = $("dyScore"), sc = scEl.value.trim().replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 65248));
+      if (isNaN(m)) { show(ERR.day_time, $("dyLen")); return; }
+      if (m < 30 || m > 960) { show(ERR.day_sleep, $("dyLen")); return; }
+      if (!dr.tired) { show(ERR.day_tired, $("dyTired")); return; }
+      if (sc !== "" && !(/^\d{1,3}$/.test(sc) && Number(sc) <= 100)) { show(ERR.day_score, scEl); return; }
+      if ($("dyOk") && !$("dyOk").checked) { show(ERR.day_agree, $("dyOkL")); return; }
+      if (dr.pre && !confirm("睡覺時間跟上次一樣，是 " + $("dyBed").value + " 睡、" + $("dyUp").value + " 起床嗎？\n不一樣的話按「取消」，改好再送出。")) { $("dyBed").focus(); return; }
+      if ((m > 720 || m < 180) && !confirm("你填的是睡了 " + sleepText(m) + "（" + $("dyBed").value + " 睡、" + $("dyUp").value + " 起床），確定嗎？")) return;
+      const label = btn.textContent, body = { bed: $("dyBed").value.slice(0, 5), up: $("dyUp").value.slice(0, 5), score: sc === "" ? "" : Number(sc), tired: dr.tired, sore: dr.sore.slice(), note: $("dyNote").value, agree: !!($("dyOk") && $("dyOk").checked) };
+      st.daySending = true; btn.disabled = true; btn.textContent = "送出中…"; show("");
+      let d = null, fail = "";
+      try { d = await api("daysave", body); if (!d.ok) fail = errText(d); } catch (err) { fail = err.message; }
+      st.daySending = false;
+      if (fail) { const b2 = $("dySend"); if (b2) { b2.disabled = false; b2.textContent = label; } if ($("dyMsg")) show(fail); else st.dayFlash = fail; return; }
+      st.me.day = d.day; st.dayEdit = false; st.dayDraft = null;
+      const moved = d.today && d.today !== now;
+      if (d.today && d.today > ((st.me && st.me.today) || "")) st.me.today = d.today;
+      const text = moved ? "收到了。因為已經過了午夜，這筆記在 " + md(d.today) + "（今天）。" : mine ? "改好了。" : "收到了，謝謝你今天的回報！";
+      if (!$("dayBox")) { st.dayFlash = text; return; }   // 送出途中切到別的分頁：回來時再顯示
+      renderDay(text);
+      $("dayBox").scrollIntoView({ block: "start" });
+    });
+  }
   /* ---------- 跟練影片（有意思跑步訓練班的跟練內容） ---------- */
   async function loadGl(){
     if (st.gl) return st.gl;
@@ -852,7 +1133,7 @@
     $body.innerHTML = '<p class="msg">' + esc(g.welcome || "") + '</p>' +
       (runOk() ? '<p class="sub">點開過的影片會打勾，方便你自己記得看到哪裡（只記有沒有點開過，不記次數）。</p>' : '') +
       '<h2>你最近哪裡卡卡</h2>' + (g.needs || []).map(n => '<details><summary>' + esc(n.title) + '</summary><p class="sub">' + esc(n.desc || "") + '</p>' + (n.v || []).map(vidHtml).join("") + '</details>').join("") +
-      '<h2>常見問題</h2>' + cats.map(c => '<p class="cat">' + esc(c) + '</p>' + g.faq.filter(f => f.c === c).map(f => '<details><summary>' + esc(f.q) + '</summary><p class="ans">' + esc(f.a).replace(/\n/g, "<br>") + '</p>' + (f.v || []).map(vidHtml).join("") + '</details>').join("")).join("") +
+      '<h2>常見問題</h2>' + cats.map(c => '<p class="cat">' + esc(c) + '</p>' + g.faq.filter(f => f.c === c).map(f => '<details><summary>' + esc(f.q) + '</summary><p class="ans">' + rich(f.a).replace(/\n/g, "<br>") + '</p>' + (f.v || []).map(vidHtml).join("") + '</details>').join("")).join("") +
       '<h2>課表縮寫</h2><table>' + (g.abbr || []).map(a => '<tr><th>' + esc(a.k) + '</th><td><b>' + esc(a.n) + '</b><br><span class="sub">' + esc(a.d) + '</span></td></tr>').join("") + '</table>' +
       '<h2>影片庫</h2>' + (g.folders || []).map(f => { const vs = (g.videos || []).filter(v => v[1] === f.k); return vs.length ? '<details><summary>' + esc(f.name) + '（' + vs.length + '）</summary>' + vs.map(v => vidHtml(v[0])).join("") + '</details>' : ''; }).join("") +
       footHtml();
@@ -913,32 +1194,35 @@
 
   function renderMine(){
     if (!$("mine")) return;
-    const list = st.me.bookings || [];
-    const label = (s, b) => s === "待確認" ? '<span class="st st-wait">等廢廢確認</span>' : s === "已成立" ? '<span class="st st-ok">已確認</span>' : s === "已婉拒" ? '<span class="st st-no">' + (b.reason ? '沒有成立：' + esc(b.reason) + '。' : '這個時段沒辦法排，') + '請在 LINE 跟廢廢聯絡</span>' : s === "廢廢取消" ? '<span class="st st-no">已取消</span>' : s === "臨時取消" ? '<span class="st st-no">已取消（上課前 24 小時內取消' + (b.fee ? '，收臨時取消費 ' + esc(b.fee) + ' 元' : '') + '）</span>' : s === "場地費" ? '<span class="st st-no">已取消（24 小時內取消或未到，收臨時取消費 300 元）</span>' : '<span class="st">' + esc(s) + '</span>';
-    $("mine").innerHTML = list.length ? list.map(b =>
+    const list = st.me.bookings || [], flash = st.mineFlash || ""; st.mineFlash = "";
+    const label = (s, b) => s === "待確認" ? '<span class="st st-wait">等廢廢確認</span>' : s === "已成立" ? '<span class="st st-ok">已確認</span>' : s === "已婉拒" ? '<span class="st st-no">' + (b.reason ? '沒有成立：' + esc(b.reason) + '。' : '這個時段沒辦法排，') + '請在 LINE 跟廢廢聯絡</span>' : s === "廢廢取消" ? '<span class="st st-no">廢廢取消了這堂（不收費、不扣堂），要改時間請在 LINE 跟廢廢說</span>' : s === "臨時取消" ? '<span class="st st-no">已取消（上課前 24 小時內取消' + (b.fee ? '，收臨時取消費 ' + esc(b.fee) + ' 元' : '') + '）</span>' : s === "場地費" ? '<span class="st st-no">已取消（24 小時內取消或未到，收臨時取消費 300 元）</span>' : '<span class="st">' + esc(s) + '</span>';
+    const live = b => b.status === "待確認" || b.status === "已成立";
+    $("mine").innerHTML = (flash ? '<p class="pbflash" role="status">' + esc(flash) + '</p>' : '') + (list.length ? list.map(b =>
       '<div class="bk"><div class="grow"><div class="when">' + esc(dLabel(b.date)) + ' ' + esc(b.time) + '–' + esc(endOf(b.time, b.hours)) + '</div>' +
-      '<div class="what">' + esc(typeName(b.type)) + '・' + esc(b.loc) + '</div>' + label(b.status, b) + (b.bill ? '<div class="sub">計費：' + esc(b.bill) + '</div>' : '') + '</div>' +
+      '<div class="what">' + esc(typeName(b.type)) + '・' + esc(b.loc) + (b.addr ? '<br>到府地址：' + esc(b.addr) : '') + (b.note ? '<br>備註：' + esc(b.note) : '') + '</div>' + label(b.status, b) + (b.bill ? '<div class="sub">計費：' + esc(b.bill) + '</div>' : '') +
+      (live(b) && !b.canCancel ? '<div class="sub">離上課不到 24 小時，要取消或改期請在 LINE 跟廢廢說。</div>' : '') + '</div>' +
       (b.canCancel ? '<button class="link" type="button" data-cancel="' + esc(b.id) + '">取消</button>' : '') + '</div>').join("") +
       '<p class="sub">不管確認了沒，開始前 24 小時以前都可以在這裡取消；24 小時內要取消或改期，請在 LINE 跟廢廢說（已確認的會收臨時取消費 300 元，到府也一樣）。</p>'
-      : '<p class="sub">還沒有預約。</p>';
+      : '<p class="sub">還沒有預約。</p>');
+    if (flash) seen($("mine"));
   }
 
   function formHtml(){
-    return '<label class="chk" id="fChatWrap" hidden><input type="checkbox" id="fChat"> 送出或取消時，同時用我的 LINE 傳一則訊息到「目前這個聊天室」（從官方 LINE 打開時，廢廢就會收到）</label>' +
-      '<div class="seg" id="fType"><button type="button" data-type="恢復" aria-pressed="true">運動恢復</button><button type="button" data-type="訓練" aria-pressed="false">肌力訓練</button></div>' +
+    return (st.me && st.me.newFull ? '<p class="sub err" style="font-weight:700">目前新學員的申請比較多，暫時無法在這裡送出，請直接在 LINE 跟廢廢約時間。</p>' : '') +
+      '<label class="chk" id="fChatWrap" hidden><input type="checkbox" id="fChat"><span>送出或取消時，同時用我的 LINE 傳一則訊息到「目前這個聊天室」（從官方 LINE 打開時，廢廢就會收到）</span></label>' +
+      '<div class="seg" id="fType" role="group" aria-label="項目"><button type="button" data-type="恢復" aria-pressed="true">運動恢復</button><button type="button" data-type="訓練" aria-pressed="false">肌力訓練</button></div>' +
       '<label class="f" for="fLoc">地點</label><select id="fLoc"></select>' +
-      '<div id="fHoursWrap"><label class="f">時數</label><div class="seg" id="fHours"><button type="button" data-h="1" aria-pressed="true">1 小時</button><button type="button" data-h="1.5" aria-pressed="false">1.5 小時</button></div></div>' +
+      '<div id="fHoursWrap"><label class="f">時數</label><div class="seg" id="fHours" role="group" aria-label="時數"><button type="button" data-h="1" aria-pressed="true">1 小時</button><button type="button" data-h="1.5" aria-pressed="false">1.5 小時</button></div></div>' +
       '<label class="f">日期<span class="sub" style="font-weight:400">（可以左右滑，看到 3 週後）</span></label><div class="days" id="fDays"><p class="sub">讀取空檔中…</p></div>' +
       '<label class="f">時間</label><div class="times" id="fTimes"><p class="sub">先選日期。</p></div>' +
       '<div id="fAddrWrap" hidden><label class="f" for="fAddr">到府地址（必填）</label><input id="fAddr" maxlength="120" autocomplete="street-address" placeholder="例如：台北市大安區○○路○段○號○樓"></div>' +
       '<label class="f" for="fNote" id="fNoteLabel">備註（選填）</label><textarea id="fNote" maxlength="200" placeholder="想處理的部位、狀況，或想跟廢廢說的話"></textarea>' +
       '<p class="sub" id="fExp" style="color:var(--warn)" hidden></p>' +
       '<p class="sub" style="color:var(--ink)">取消規則：開始前 24 小時以前，可以在「我的預約」自己取消；24 小時內要取消或改期，請在 LINE 跟廢廢說，已確認的預約會收臨時取消費 300 元（到府也一樣）。</p>' +
-      (st.me && st.me.bookConsent ? '' : '<label class="chk" id="fOkWrap"><input type="checkbox" id="fOk"> <span>我同意把預約填的資料（時段、地點、到府地址、備註裡寫的身體狀況）存起來，給廢廢安排課程用。<a href="privacy.html" target="_blank">隱私權政策</a></span></label>') +
-      '<button class="btn" type="button" id="fSend" disabled>送出預約申請</button>' +
-      '<p class="sub" id="fMsg">送出後要等廢廢確認才算成立，確認後會顯示在上面的「我的預約」。' + (st.me && !st.me.linked ? '第一次預約最多先送 2 筆，廢廢確認後就可以約更多。' : '') + '</p>' + (st.me && st.me.newFull ? '<p class="sub"><span class="err">目前新學員的申請比較多，暫時無法在這裡送出，請直接在 LINE 跟廢廢約時間。</span></p>' : '');
+      (st.me && st.me.bookConsent ? '' : '<label class="chk" id="fOkWrap"><input type="checkbox" id="fOk"><span>我同意把預約填的資料（時段、地點、到府地址、備註裡寫的身體狀況）存起來，給廢廢安排課程用。<a href="privacy.html" target="_blank" rel="noopener">隱私權政策</a></span></label>') +
+      '<p class="sub" id="fMsg" role="status" style="margin-top:14px">送出後要等廢廢確認才算成立，確認後會顯示在上面的「我的預約」。' + (st.me && !st.me.linked ? '第一次預約最多先送 2 筆，廢廢確認後就可以約更多。' : '') + '</p>' +
+      '<button class="btn" type="button" id="fSend" style="margin-top:10px" disabled>送出預約申請</button>';
   }
-
   function syncForm(){
     const locs = LOCS[st.type];
     if (locs.indexOf(st.loc) < 0) st.loc = locs[0];
@@ -991,25 +1275,29 @@
   }
 
   let slotSeq = 0;
-  async function loadSlots(){
+  // keep＝畫面重畫（切分頁、回到前景）：已經選好的日期時段還有空就留著
+  async function loadSlots(keep){
     if (!$("fDays")) return;
-    const seq = ++slotSeq;
+    const seq = ++slotSeq, was = keep ? { date: st.date, time: st.time } : null;
     st.days = []; st.date = ""; st.time = "";
+    const put = days => {
+      st.days = days || [];
+      if (was && was.date) { const day = st.days.find(x => x.date === was.date); if (day) { st.date = was.date; if (day.times.indexOf(was.time) >= 0) st.time = was.time; } }
+      renderDays(); renderTimes(); updateSend();
+    };
     const key = st.type + "|" + st.loc + "|" + st.hours;
-    if (st.all && st.all[key] && Date.now() - st.allAt < 60000) { st.days = st.all[key]; renderDays(); renderTimes(); updateSend(); return; }   // 1 分鐘內讀過：直接顯示
+    if (st.all && st.all[key] && Date.now() - st.allAt < 60000) { put(st.all[key]); return; }   // 1 分鐘內讀過：直接顯示
     $("fDays").innerHTML = '<p class="sub">讀取空檔中…</p>'; $("fTimes").innerHTML = ""; updateSend();
     try {
       const d = await api("slots", { type: st.type, loc: st.loc, hours: st.hours });
-      if (seq !== slotSeq) return;
+      if (seq !== slotSeq || !$("fDays")) return;
       if (!d.ok) { $("fDays").innerHTML = '<p class="sub err">' + esc(errText(d)) + '</p>'; return; }
       if (d.all) { st.all = d.all; st.allAt = Date.now(); }
-      st.days = d.days || [];
-      renderDays(); renderTimes();
+      put(d.days);
     } catch (err) {
-      if (seq === slotSeq) $("fDays").innerHTML = '<p class="sub err">網路有點慢，沒有讀到空檔。</p><button type="button" class="chip" id="fRetry">再試一次</button>';
+      if (seq === slotSeq && $("fDays")) $("fDays").innerHTML = '<p class="sub err">網路有點慢，沒有讀到空檔。</p><button type="button" class="chip" id="fRetry">再試一次</button>';
     }
   }
-
   function renderDays(){
     if (!$("fDays")) return;
     if (!st.days.length) { $("fDays").innerHTML = '<p class="sub">接下來 3 週這個地點沒有空檔，換個地點看看，或在 LINE 跟廢廢說。</p>'; return; }
@@ -1038,10 +1326,9 @@
       ex.textContent = late ? "這天已超過方案的使用期限（到 " + live.map(p => p.expires).sort().pop() + "），這堂會以單堂計費。"
         : short ? (live.length ? "你的方案堂數已經排完了（包含還在等確認的申請），這堂會以單堂計費，實際以廢廢確認為準。" : "目前沒有可用的方案堂數，這堂會以單堂計費，實際以廢廢確認為準。") : "";
     }
-    b.disabled = st.busy || !st.date || !st.time;
-    b.textContent = st.date && st.time ? "送出申請：" + dLabel(st.date) + " " + st.time + "–" + endOf(st.time, st.hours) : "送出預約申請";
+    b.disabled = st.busy || !st.date || !st.time || !!me.newFull;
+    b.textContent = st.date && st.time ? "送出申請：" + dLabel(st.date) + " " + st.time + "–" + endOf(st.time, st.hours) + "・" + typeName(st.type) + "・" + st.loc : "送出預約申請（先選日期和時間）";
   }
-
   // 送出成功的彈窗
   function receipt(w, extra){
     $("popWhen").textContent = dLabel(w.date) + " " + w.time + "–" + endOf(w.time, w.hours);
@@ -1076,6 +1363,7 @@
       if (d.ok && !d.dup && !st.me.bookConsent) { st.me.bookConsent = true; const w = document.getElementById("fOkWrap"); if (w) w.remove(); }
       if (!d.ok) { $("fMsg").innerHTML = '<span class="err">' + esc(errText(d)) + '</span>'; reload = d.error === "taken" || d.error === "bad_date"; if (reload) st.all = null; return; }
       st.me.bookings = d.bookings || []; renderMine(); renderPlans();
+      drDrop("#fNote", "#fAddr");
       if (d.all) { st.all = d.all; st.allAt = Date.now(); } else st.all = null;
       if (d.dup) { $("fNote").value = ""; $("fMsg").innerHTML = '<span class="ok">' + (d.confirmed ? '這個時段已經確認了，不用再送。' : '這個時段剛剛已經送出了，等廢廢確認就好。') + '</span>'; reload = true; return; }
       const chatErr = await chat("【預約申請】" + dLabel(want.date) + " " + want.time + "–" + endOf(want.time, st.hours) + "　" + typeName(st.type) + "・" + st.loc + "\n（已在小網頁送出，等廢廢確認）" + (st.me.code ? "\n確認碼 " + st.me.code : ""));
@@ -1088,7 +1376,7 @@
       try {
         const m = await api("me");
         if (m && m.ok) { st.me.bookings = m.bookings || []; renderMine(); renderPlans(); }
-        if (m && m.ok && (m.bookings || []).some(b => b.date === want.date && b.time === want.time && (b.status === "待確認" || b.status === "已成立"))) { $("fNote").value = ""; $("fMsg").innerHTML = okMsg(); receipt(want, popExtra()); reload = true; }
+        if (m && m.ok && (m.bookings || []).some(b => b.date === want.date && b.time === want.time && (b.status === "待確認" || b.status === "已成立"))) { $("fNote").value = ""; drDrop("#fNote", "#fAddr"); $("fMsg").innerHTML = okMsg(); receipt(want, popExtra()); reload = true; }
         else $("fMsg").innerHTML = '<span class="err">網路不穩，這筆沒有送出，請再按一次。</span>';
       } catch (e2) { st.pendingWant = Object.assign({ chatText: "【預約申請】" + dLabel(want.date) + " " + want.time + "–" + endOf(want.time, want.hours) + "　" + typeName(want.type) + "・" + want.loc + "\n（已在小網頁送出，等廢廢確認）" + (st.me.code ? "\n確認碼 " + st.me.code : "") }, want); $("fMsg").innerHTML = '<span class="err">網路不穩，不確定有沒有送出。網路恢復後會自動幫你確認，也可以看上方「我的預約」有沒有這筆。</span>'; }
     } finally {
@@ -1104,28 +1392,26 @@
     const willChat = canChat() && $("fChat") && $("fChat").checked;
     if (!confirm("確定取消 " + dLabel(bk.date) + " " + bk.time + " 的預約嗎？" + (willChat ? "\n（會同時用你的 LINE 傳一則取消訊息到目前這個聊天室）" : ""))) return;
     b.disabled = true; b.textContent = "取消中…";
-    const refresh = list => { st.all = null; st.me.bookings = list || []; renderMine(); if ($("plans")) renderPlans(); if ($("fDays")) loadSlots(); };
+    const done = "已取消 " + dLabel(bk.date) + " " + bk.time + " 的預約。";
+    const refresh = (list, flash) => { st.all = null; st.me.bookings = list || []; st.mineFlash = flash || ""; renderMine(); if ($("plans")) renderPlans(); if ($("fDays")) loadSlots(true); };
     try {
       const d = await api("cancel", { id: bk.id });
-      if (!d.ok) { alert(errText(d)); if (d.bookings) refresh(d.bookings); else { b.disabled = false; b.textContent = "取消"; } return; }
-      refresh(d.bookings);
+      if (!d.ok) { if (d.bookings) refresh(d.bookings, errText(d)); else { alert(errText(d)); b.disabled = false; b.textContent = "取消"; } return; }
       const chatErr = willChat ? await chat("【取消預約】" + dLabel(bk.date) + " " + bk.time + "–" + endOf(bk.time, bk.hours) + "　" + typeName(bk.type) + "・" + bk.loc) : "";
-      if (chatErr) alert("已取消。" + chatErr);
+      refresh(d.bookings, done + (chatErr || ""));
     } catch (err) {
       if (err && err.expired) { alert(ERR.expired); b.disabled = false; b.textContent = "取消"; return; }
       try {
         const m = await api("me");
         if (m && m.ok) {
-          refresh(m.bookings);
           const cur = (m.bookings || []).find(x => x.id === bk.id);
-          if (!cur) return;   // 清單裡沒有了：其實已經取消成功
-          if (!cur.canCancel) { alert(errText({ error: "too_late" })); return; }   // 還在、但已經進到 24 小時內
+          refresh(m.bookings, !cur ? done : !cur.canCancel ? errText({ error: "too_late" }) : "網路不穩，沒有取消成功，請再試一次。");   // 清單裡沒有了：其實已經取消成功
+          return;
         }
       } catch (e2) {}
       alert("網路不穩，沒有取消成功，請再試一次。"); const nb = document.querySelector('[data-cancel="' + bk.id + '"]'); if (nb) { nb.disabled = false; nb.textContent = "取消"; }
     }
   }
-
   function priceHtml(){
     const row = (a, b, c) => '<tr><td>' + a + '</td><td class="n">' + b + '</td><td class="n">' + c + '</td></tr>';
     const head = '<tr><th></th><th class="n">1 小時</th><th class="n">1.5 小時</th></tr>';
@@ -1154,24 +1440,23 @@
   }
   window.addEventListener("online", async () => { if (!st.pendingWant || st.busy) return; try { const d = await api("me"); if (d && d.ok) { st.me.bookings = d.bookings || []; renderMine(); renderPlans(); await recheckPending(d); } } catch (e) {} });
 
-  // 切回小網頁（離開超過 30 秒，或剛剛送出不確定）：重新讀「我的預約」、堂數和空檔，已選的日期時段還在就保留
+  // 切回小網頁（離開超過 30 秒，或剛剛送出不確定）：重新讀資料。填到一半的內容會留著；這段時間學員自己送了東西，就以他送的為準
   let hiddenAt = 0;
+  const sameMe = (a, b) => { try { return JSON.stringify(Object.assign({}, a, { all: 0 })) === JSON.stringify(Object.assign({}, b, { all: 0 })); } catch (e) { return false; } };
   document.addEventListener("visibilitychange", async () => {
-    if (document.hidden) { hiddenAt = Date.now(); return; }
-    if (!hiddenAt || (Date.now() - hiddenAt < 30000 && !st.pendingWant) || !st.me || st.busy || !$("pop").hidden) return;
+    if (document.hidden) { hiddenAt = Date.now(); if (st.me && st.shown) { try { drSave(); } catch (e) {} } return; }
+    if (!hiddenAt || (Date.now() - hiddenAt < 30000 && !st.pendingWant) || !st.me || st.busy || st.inflight || st.tickBusy || st.daySending || !$("pop").hidden) return;
     hiddenAt = 0;
-    if (tokenExpired() && !st.pendingWant) { if (!relogin()) location.reload(); return; }   // 登入過期：重新打開拿新的登入資訊
+    if (tokenExpired() && !st.pendingWant) { if (!relogin()) { stash(); location.reload(); } return; }   // 登入過期：重新打開拿新的登入資訊（填到一半的先存起來）
+    const m0 = st.mut || 0;
     try {
       const d = await api("me");
-      if (!d || !d.ok || st.busy) return;
+      if (!d || !d.ok || st.busy || st.inflight || (st.mut || 0) !== m0) return;   // 讀的這段時間學員送了東西：這份是舊的，不用
       await recheckPending(d);
-      if (st.tab !== "one") {   // 我的訓練／跟練影片：正在填的表單不要被清掉，狀態變了才重畫
-        const runSt = x => (x && x.run && x.run.st) || "";
-        const typing = ["rKm", "rH", "rM", "rS", "rNote", "hwNote", "rjName"].some(id => $(id) && $(id).value) || document.querySelector(".hwDone:checked, #hwPain [aria-pressed=true]");
-        if (runSt(d) !== runSt(st.me) || (!typing && st.tab === "run")) { render(d); return; }
-        st.me = d; return;
-      }
-      if (d.status !== st.me.status || d.linked !== st.me.linked || d.yy !== st.me.yy || !$("fSend")) { render(d); return; }
+      const runSt = x => (x && x.run && x.run.st) || "";
+      if (st.tab === "gl") { if (runSt(d) !== runSt(st.me)) render(d); else st.me = d; return; }   // 跟練影片：不重畫，免得看到一半跳回最上面
+      if (st.tab !== "one") { if (!sameMe(d, st.me)) render(d); else if (d.all) { st.all = d.all; st.allAt = Date.now(); } return; }   // 有變才重畫；填到一半的由草稿放回去
+      if (d.status !== st.me.status || d.linked !== st.me.linked || d.yy !== st.me.yy || !$("fSend") || !sameMe(d.one, st.me.one) || !sameMe(d.hw, st.me.hw)) { render(d); return; }
       st.me = d;
       if (d.all) { st.all = d.all; st.allAt = Date.now(); }
       renderPlans(); renderMine();
@@ -1182,9 +1467,8 @@
         if (!day) { st.date = ""; st.time = ""; } else if (day.times.indexOf(st.time) < 0) st.time = "";
         renderDays(); renderTimes();
       }
-    } catch (e) { if (e && e.expired) location.reload(); }
+    } catch (e) { if (e && e.expired) { stash(); location.reload(); } }
   });
-
   // LINE 元件載不下來、或一直連不上：15 秒後讓學員可以再試一次
   const watchdog = setTimeout(() => { if (!st.me) fail("timeout"); }, 15000);
   if (typeof liff === "undefined") { clearTimeout(watchdog); fail("sdk not loaded"); throw new Error("sdk"); }
@@ -1194,10 +1478,10 @@
       if (!liff.isLoggedIn()) { liff.login(); return; }
       const d = await api("me");
       if (!d || !d.ok) throw new Error(errText(d));
+      unstash();   // 剛剛因為登入過期重新載入：把填到一半的放回去
       render(d);
-      restoreDraft();
     })
-    .catch(err => { clearTimeout(watchdog); fail(err && err.message ? err.message : String(err)); });
+    .catch(err => { clearTimeout(watchdog); fail(err && err.message ? err.message : String(err), !!(err && err.expired)); });
 </script>
 </body>
 </html>
