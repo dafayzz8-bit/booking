@@ -270,8 +270,8 @@
       if (go === "pre" || go === "post") { st.go = go; st.tab = "one"; }
     }
     if (!st.tab) {
-      let saved = ""; try { saved = localStorage.getItem("tab") || ""; } catch (e) {}
-      st.tab = TABS.some(t => t[0] === saved) ? saved : ((d.run && d.run.st === "已確認") || d.status !== "bound" ? "run" : "one");
+      // 每次打開都照身分決定，不記上次停在哪一頁：跑班學員和新來的人先看「我的訓練」，只有一對一的學員才先看「一對一預約」
+      st.tab = (d.run && d.run.st === "已確認") || d.status !== "bound" ? "run" : "one";
     }
     if (!st.gl) loadGl().then(() => renderAbbr()).catch(() => {});   // 課表類型要用跟練資料裡的縮寫
     if (!st.tabsBound) { st.tabsBound = true; $("tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (!b || b.dataset.tab === st.tab) return; st.tab = b.dataset.tab; $body.onclick = null; showTab(); }); }
@@ -457,7 +457,7 @@
       } catch (err) { msg.textContent = err.message; btn.disabled = false; btn.textContent = "送出回報"; }
     });
   }
-  const footHtml = () => '<p class="sub" style="opacity:.5;font-size:12px">版本 1223u</p><p class="sub" style="margin-top:28px">還沒加官方 LINE 好友？<a href="https://line.me/R/ti/p/@643qgvvt">點這裡加好友</a>，才收得到預約確認通知。</p><p class="sub"><a href="privacy.html">隱私權政策</a>：這個小網頁收集哪些資料、怎麼使用。</p>';
+  const footHtml = () => '<p class="sub" style="opacity:.5;font-size:12px">版本 1223v</p><p class="sub" style="margin-top:28px">還沒加官方 LINE 好友？<a href="https://line.me/R/ti/p/@643qgvvt">點這裡加好友</a>，才收得到預約確認通知。</p><p class="sub"><a href="privacy.html">隱私權政策</a>：這個小網頁收集哪些資料、怎麼使用。</p>';
 
   /* ---------- 分頁：我的訓練（跑班）／跟練影片／一對一預約 ---------- */
   const TABS = [["run", "我的訓練"], ["gl", "跟練影片"], ["one", "一對一預約"]];
@@ -466,7 +466,7 @@
   }
   function showTab(){
     drawTabs();
-    try { localStorage.setItem("tab", st.tab); } catch (e) {}
+    try { localStorage.removeItem("tab"); } catch (e) {}
     if (st.tab === "run") renderRun(); else if (st.tab === "gl") renderGl(); else renderOne(st.me);
   }
   const runOf = () => (st.me && st.me.run) || {};
