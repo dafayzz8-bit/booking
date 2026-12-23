@@ -28,7 +28,7 @@
   .bk .grow { flex: 1; min-width: 0; }
   .st-wait { color: var(--warn); } .st-ok { color: var(--accent); } .st-no { color: var(--err); }
   label.f { display: block; font-size: 14px; color: var(--sub); margin: 18px 0 6px; }
-  select, textarea, #fAddr { box-sizing: border-box; width: 100%; font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); }
+  select, textarea, .qa input[type=text], #fAddr { box-sizing: border-box; width: 100%; font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); }
   textarea { resize: vertical; min-height: 64px; }
   .seg { display: flex; gap: 8px; }
   .seg button, .chip { font: inherit; font-size: 15px; padding: 9px 14px; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; }
@@ -112,7 +112,7 @@
   .hello { font-weight: 400; }
   .btn { border-radius: 14px; font-weight: 700; }
   .seg button, .chip, .tabs button { font-weight: 700; border-width: 1.5px; }
-  select, textarea, .in, #fAddr { border-width: 1.5px; border-radius: 12px; }
+  select, textarea, .in, .qa input[type=text], #fAddr { border-width: 1.5px; border-radius: 12px; }
   body { padding: 0 16px 56px; }
   h1 { margin: 0 -16px; padding: 20px 16px 0 74px; background: var(--accent); color: #fff; font-size: 23px; font-weight: 700; font-style: italic; letter-spacing: 0; position: relative; line-height: 1.3; }
   h1::before { content: "有"; position: absolute; left: 16px; top: 16px; width: 46px; height: 46px; box-sizing: border-box; border-radius: 50%; background: var(--sun); border: 4px solid #fff; color: var(--accent); font-size: 18px; font-style: normal; display: flex; align-items: center; justify-content: center; }
@@ -273,7 +273,7 @@
       let saved = ""; try { saved = localStorage.getItem("tab") || ""; } catch (e) {}
       st.tab = TABS.some(t => t[0] === saved) ? saved : ((d.run && d.run.st === "已確認") || d.status !== "bound" ? "run" : "one");
     }
-    if (!st.gl) loadGl().catch(() => {});   // 課表類型要用跟練資料裡的縮寫
+    if (!st.gl) loadGl().then(() => renderAbbr()).catch(() => {});   // 課表類型要用跟練資料裡的縮寫
     if (!st.tabsBound) { st.tabsBound = true; $("tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (!b || b.dataset.tab === st.tab) return; st.tab = b.dataset.tab; $body.onclick = null; showTab(); }); }
     showTab();
   }
@@ -293,8 +293,9 @@
       idHtml(false) +
       '<h2>剩餘堂數</h2><div id="plans"></div>' +
       '<h2>我的預約</h2><div id="mine"></div><div id="oneBox"></div>' +
-      (d.linked && d.hw && d.hw.cur ? '<h2>我的功課</h2><div id="hw"></div>' : '') +
       '<h2>預約時段</h2>' + formHtml() +
+      (d.linked && d.hw && d.hw.cur ? '<h2>我的功課</h2><div id="hw"></div>' : '') +
+      '<div id="oneMap"></div>' +
       pastHtml() + priceHtml() + footHtml();
     renderPlans(); bindMine(); bindForm(); bindId(); loadSlots(); renderHw("one"); renderOneBox();
   }
@@ -357,23 +358,30 @@
   }
   function renderOneBox(){
     const box = $("oneBox"); if (!box) return;
-    const o = st.me.one; if (!o) { box.innerHTML = ""; return; }
-    let h = "";
-    (o.post || []).forEach(b => { h += '<h2>課後回饋</h2><p class="sub">' + esc(bkLine(b)) + '　上完課了，花一分鐘告訴廢廢身體的感覺。</p>' + qaFormHtml("post", b, null, o.consent); });
+    const o = st.me.one, mapBox = $("oneMap"); if (!o) { box.innerHTML = ""; if (mapBox) mapBox.innerHTML = ""; return; }
+    let h = "", mh = "";
+    // 問卷平常收成一行（預約表單才不會被擠到很下面）；要填的時候點開。從圖文選單按「課前回報」進來的會自動打開
+    const qo = st.qOpen = st.qOpen || {};
+    if (st.go === "pre") qo.pre = true;
+    if (st.go === "post" && (o.post || [])[0]) qo["post:" + o.post[0].id] = true;
+    if (st.preEdit) qo.pre = true;
+    const fold = (key, id, title, body) => '<details class="prevw qfold" data-q="' + esc(key) + '"' + (id ? ' id="' + id + '"' : '') + (qo[key] ? ' open' : '') + '><summary>' + title + '</summary>' + body + '</details>';
+    (o.post || []).forEach(b => { h += fold("post:" + b.id, "", '課後回饋還沒填：' + esc(bkLine(b)) + '（點開，一分鐘）', '<p class="sub">上完課了，花一分鐘告訴廢廢身體的感覺。</p>' + qaFormHtml("post", b, null, o.consent)); });
     if (o.pre) {
       const done = o.pre.a && !st.preEdit;
-      h += '<h2 id="preTop">課前回報</h2><p class="sub">下一堂：' + esc(bkLine(o.pre.b)) + '</p>' +
-        (done ? '<div class="rp">已經填好了：' + esc([o.pre.a.part, o.pre.a.pain != null ? "不舒服 " + o.pre.a.pain : "", o.pre.a.sleep ? "睡眠" + o.pre.a.sleep : ""].filter(Boolean).join("・")) + '</div><button type="button" class="link" id="preEdit">修改課前回報</button>'
-              : qaFormHtml("pre", o.pre.b, o.pre.a, o.consent));
+      h += done ? '<div class="rp" id="preTop"><b>課前回報</b>已經填好了（下一堂 ' + esc(bkLine(o.pre.b)) + '）：' + esc([o.pre.a.part, o.pre.a.pain != null ? "不舒服 " + o.pre.a.pain : "", o.pre.a.sleep ? "睡眠" + o.pre.a.sleep : ""].filter(Boolean).join("・")) + '　<button type="button" class="link" id="preEdit">修改</button></div>'
+              : fold("pre", "preTop", '課前回報還沒填：下一堂 ' + esc(bkLine(o.pre.b)) + '（點開填）', qaFormHtml("pre", o.pre.b, o.pre.a, o.consent));
     }
     if (o.map) {
-      h += '<h2>我的緊繃圖</h2><p class="sub">' + esc(dLabel(o.map.date)) + ' 上課時廢廢塗的：紅色是比較緊繃的地方，顏色越深越緊。</p>' +
+      mh += '<h2>我的緊繃圖</h2><p class="sub">' + esc(dLabel(o.map.date)) + ' 上課時廢廢塗的：紅色是比較緊繃的地方，顏色越深越緊。</p>' +
         '<div class="maps">' + BODY_VIEWS.map(v => '<div><div class="sub" style="text-align:center;margin:0 0 4px">' + v[1] + '</div>' + bodySvg(v[0], o.map[v[0]]) + '</div>').join("") + '</div>' +
         (o.map.note ? '<div class="rp"><b>回家多放鬆：</b>' + esc(o.map.note) + '</div>' : '');
     }
     box.innerHTML = h;
+    if (mapBox) mapBox.innerHTML = mh; else box.insertAdjacentHTML("beforeend", mh);
     if (!box.dataset.bound) {
       box.dataset.bound = "1";
+      box.addEventListener("toggle", e => { const q = e.target && e.target.dataset && e.target.dataset.q; if (q) st.qOpen[q] = e.target.open; }, true);
       box.addEventListener("click", async e => {
         if (e.target.id === "preEdit") { st.preEdit = true; renderOneBox(); return; }
         const pick = e.target.closest(".qa .pain button, .qa .seg button");
@@ -449,7 +457,7 @@
       } catch (err) { msg.textContent = err.message; btn.disabled = false; btn.textContent = "送出回報"; }
     });
   }
-  const footHtml = () => '<p class="sub" style="opacity:.5;font-size:12px">版本 1223r</p><p class="sub" style="margin-top:28px">還沒加官方 LINE 好友？<a href="https://line.me/R/ti/p/@643qgvvt">點這裡加好友</a>，才收得到預約確認通知。</p><p class="sub"><a href="privacy.html">隱私權政策</a>：這個小網頁收集哪些資料、怎麼使用。</p>';
+  const footHtml = () => '<p class="sub" style="opacity:.5;font-size:12px">版本 1223u</p><p class="sub" style="margin-top:28px">還沒加官方 LINE 好友？<a href="https://line.me/R/ti/p/@643qgvvt">點這裡加好友</a>，才收得到預約確認通知。</p><p class="sub"><a href="privacy.html">隱私權政策</a>：這個小網頁收集哪些資料、怎麼使用。</p>';
 
   /* ---------- 分頁：我的訓練（跑班）／跟練影片／一對一預約 ---------- */
   const TABS = [["run", "我的訓練"], ["gl", "跟練影片"], ["one", "一對一預約"]];
@@ -482,33 +490,35 @@
         '<button class="btn" type="button" id="rjSend">送出</button><p class="sub err" id="rjMsg"></p>' + footHtml();
       let cls = r.cls || "";
       if ($("rjCls")) $("rjCls").addEventListener("click", e => { const b = e.target.closest("[data-c]"); if (!b) return; cls = b.dataset.c; $("rjCls").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); });
-      // 打字找名字：至少一個字才查，只列出符合的幾個（不會把整份名單給人看）
+      // 打字找名字：至少兩個字才查，只列出符合的幾個，不顯示班別（不會把整份名單給人看）
       let pick = null, seq = 0, timer = null;
       const showPick = (list, q) => {
         const box = $("rjPick"); if (!box) return;
-        if (pick) { box.innerHTML = '<p class="sub ok" style="margin:6px 0 0">已選：' + esc(pick.name) + (pick.cls ? '（' + esc(pick.cls) + '）' : '') + '</p>'; return; }
+        if (pick) { box.innerHTML = '<p class="sub ok" style="margin:6px 0 0">已選：' + esc(pick.name) + (pick.hasCls ? '（教練已經幫你分好班）' : '') + '</p>'; return; }
         if (!q) { box.innerHTML = ''; return; }
-        box.innerHTML = list && list.length ? '<p class="sub" style="margin:6px 0 4px">點你的名字：</p><div class="seg" style="flex-wrap:wrap">' + list.map(x => '<button type="button" data-n="' + esc(x.id) + '" data-name="' + esc(x.name) + '" data-cls="' + esc(x.cls || "") + '" aria-pressed="false">' + esc(x.name) + '</button>').join("") + '</div>'
+        box.innerHTML = list && list.length ? '<p class="sub" style="margin:6px 0 4px">點你的名字：</p><div class="seg" style="flex-wrap:wrap">' + list.map(x => '<button type="button" data-n="' + esc(x.id) + '" data-name="' + esc(x.name) + '" data-cls="' + (x.hasCls ? "1" : "") + '" aria-pressed="false">' + esc(x.name) + '</button>').join("") + '</div>'
           : '<p class="sub" style="margin:6px 0 0">' + (list ? "名單上沒找到這個名字。沒關係，確認名字沒打錯後直接送出，教練會幫你對上。" : "找名字中…") + '</p>';
       };
       const look = () => {
         const q = $("rjName").value.trim(), my = ++seq;
         if (!q) { showPick(null, ""); return; }
+        if (q.replace(/\s+/g, "").length < 2) { const box = $("rjPick"); if (box && !pick) box.innerHTML = '<p class="sub" style="margin:6px 0 0">再多打一個字，就會列出名單上符合的名字。</p>'; return; }
         showPick(null, q);
         api("rnames", { q }).then(d => { if (my === seq && !pick) showPick(d.ok ? d.list || [] : [], q); }).catch(() => { if (my === seq && !pick) showPick([], q); });
       };
       // 教練已經幫這個名字分好班：不用再選班
-      const syncCls = () => { const hide = !!(pick && pick.cls), el = $("rjCls"); if (!el) return; el.style.display = hide ? "none" : ""; if (el.previousElementSibling) el.previousElementSibling.style.display = hide ? "none" : ""; if (hide) cls = pick.cls; };
+      const syncCls = () => { const hide = !!(pick && pick.hasCls), el = $("rjCls"); if (!el) return; el.style.display = hide ? "none" : ""; if (el.previousElementSibling) el.previousElementSibling.style.display = hide ? "none" : ""; };   // 班別由後端照名單帶入，這裡不記別人的班別（換名字也不會沿用）
       $("rjName").addEventListener("input", () => { pick = null; syncCls(); clearTimeout(timer); timer = setTimeout(look, 400); });
-      $("rjPick").addEventListener("click", e => { const b = e.target.closest("[data-n]"); if (!b) return; pick = { id: b.dataset.n, name: b.dataset.name, cls: b.dataset.cls || "" }; seq++; $("rjName").value = pick.name; showPick(null, pick.name); syncCls(); });
+      $("rjPick").addEventListener("click", e => { const b = e.target.closest("[data-n]"); if (!b) return; pick = { id: b.dataset.n, name: b.dataset.name, hasCls: !!b.dataset.cls }; seq++; $("rjName").value = pick.name; showPick(null, pick.name); syncCls(); });
       if ($("rjName").value.trim()) look();
       $("rjSend").addEventListener("click", async () => {
         const name = $("rjName").value.trim(), msg = $("rjMsg"), btn = $("rjSend");
         if (!name) { msg.textContent = "請填上名字。"; return; }
-        if ($("rjCls") && !cls) { msg.textContent = "請選你在哪一班。"; return; }
+        const preset = !!(pick && pick.hasCls);
+        if ($("rjCls") && !cls && !preset) { msg.textContent = "請選你在哪一班。"; return; }
         if (!$("rjOk").checked) { msg.textContent = "請先勾選同意。"; return; }
         btn.disabled = true; btn.textContent = "送出中…"; msg.textContent = "";
-        try { const d = await api("runjoin", { name, cls, consent: true, nid: pick ? pick.id : "" }); if (!d.ok) { if (d.error === "name_taken_run") { pick = null; look(); } throw new Error(errText(d)); } render(d); }
+        try { const d = await api("runjoin", { name, cls: preset ? "" : cls, consent: true, nid: pick ? pick.id : "" }); if (!d.ok) { if (d.error === "name_taken_run") { pick = null; look(); } throw new Error(errText(d)); } render(d); }
         catch (err) { msg.textContent = err.message; btn.disabled = false; btn.textContent = "送出"; }
       });
       return;
@@ -525,7 +535,7 @@
     if (r.st !== "已確認") { $body.innerHTML = '<p class="msg">這個 LINE 帳號沒有對應到跑班學員。</p><p class="sub">如果有誤，請在 LINE 跟教練說。</p>' + footHtml(); return; }
     const hw = r.hw;
     $body.innerHTML =
-      '<h2>這週的菜單</h2><div id="sched"></div>' +
+      '<h2>這週的菜單</h2><div id="sched"></div><div id="abbrBox"></div>' +
       (hw && hw.cur ? '<h2>我的功課</h2><div id="hw"></div>' : '') +
       '<h2>額外加跑</h2><details class="prevw" id="extra"><summary>菜單以外自己多跑的，可以記在這裡</summary>' + runFormHtml() + '</details>' +
       '<h2>額外加跑的紀錄</h2><div id="runs"></div>' +
@@ -548,6 +558,7 @@
   const wkLabel = w => { const a = String(w).split("-").map(Number), e = addDay(w, 6).split("-").map(Number); return a[1] + "/" + a[2] + "–" + e[1] + "/" + e[2]; };
   const itemLabel = (x, i) => /^週末/.test(x) ? "週末" : String(i + 1);
   function renderSched(){
+    renderAbbr();
     const s = runOf().sched || {}, items = s.items || [], box = $("sched"), t = today();
     const meta = (s.race || s.phase ? '<p class="sub" style="margin-top:0"><b>' + esc(s.race || "") + '</b>' + (s.race && s.phase ? "　" : "") + esc(s.phase || "") + '</p>' : '') + (s.memo ? '<p class="sub warn" style="margin-top:0">教練備註：' + esc(s.memo) + '</p>' : '');
     if (!items.length) {
@@ -590,6 +601,19 @@
       } catch (err) { st.tickMsg = ["err", err.message]; }
       st.tickBusy = false; renderSched();
     });
+  }
+  // 菜單下面的「縮寫說明」：只列這週菜單裡出現的縮寫，點開就地看
+  function renderAbbr(){
+    const box = $("abbrBox"); if (!box) return;
+    const items = (runOf().sched || {}).items || [], all = (st.gl && st.gl.abbr) || [];
+    if (!items.length || !all.length) { box.innerHTML = ""; return; }
+    const text = items.map(x => x.t).join("\n");
+    const has = k => String(k).split(/[／～\s]|和/).filter(Boolean).some(tok => /^[A-Za-z]+$/.test(tok)
+      ? new RegExp("(^|[^A-Za-z])" + tok + "([^A-Za-z]|$)", tok.length > 1 ? "i" : "").test(text) : text.indexOf(tok) >= 0 || (tok === "'" && /[’′]/.test(text)));
+    const hit = all.filter(a => has(a.k)), list = hit.length ? hit : all;
+    const was = box.querySelector("details"), open = was && was.open;
+    box.innerHTML = '<details class="prevw"' + (open ? " open" : "") + '><summary>看不懂菜單上的縮寫？點這裡</summary><table class="abbr">' + list.map(a => '<tr><th>' + esc(a.k) + '</th><td><b>' + esc(a.n) + '</b><br><span class="sub">' + esc(a.d) + '</span></td></tr>').join("") + '</table>' +
+      '<p class="sub">' + (hit.length ? '這裡只列這週菜單用到的；' : '') + '完整的對照表在「跟練影片」分頁最下面。</p></details>';
   }
   function prevHtml(){
     const prev = runOf().prev || [];
@@ -745,7 +769,7 @@
   function renderMine(){
     if (!$("mine")) return;
     const list = st.me.bookings || [];
-    const label = (s, b) => s === "待確認" ? '<span class="st st-wait">等廢廢確認</span>' : s === "已成立" ? '<span class="st st-ok">已確認</span>' : s === "已婉拒" ? '<span class="st st-no">' + (b.reason ? '沒有成立：' + esc(b.reason) + '。' : '這個時段沒辦法排，') + '請在 LINE 跟廢廢聯絡</span>' : s === "廢廢取消" ? '<span class="st st-no">已取消</span>' : s === "場地費" ? '<span class="st st-no">已取消（24 小時內取消或未到，收臨時取消費 300 元）</span>' : '<span class="st">' + esc(s) + '</span>';
+    const label = (s, b) => s === "待確認" ? '<span class="st st-wait">等廢廢確認</span>' : s === "已成立" ? '<span class="st st-ok">已確認</span>' : s === "已婉拒" ? '<span class="st st-no">' + (b.reason ? '沒有成立：' + esc(b.reason) + '。' : '這個時段沒辦法排，') + '請在 LINE 跟廢廢聯絡</span>' : s === "廢廢取消" ? '<span class="st st-no">已取消</span>' : s === "臨時取消" ? '<span class="st st-no">已取消（上課前 24 小時內取消' + (b.fee ? '，收臨時取消費 ' + esc(b.fee) + ' 元' : '') + '）</span>' : s === "場地費" ? '<span class="st st-no">已取消（24 小時內取消或未到，收臨時取消費 300 元）</span>' : '<span class="st">' + esc(s) + '</span>';
     $("mine").innerHTML = list.length ? list.map(b =>
       '<div class="bk"><div class="grow"><div class="when">' + esc(dLabel(b.date)) + ' ' + esc(b.time) + '–' + esc(endOf(b.time, b.hours)) + '</div>' +
       '<div class="what">' + esc(typeName(b.type)) + '・' + esc(b.loc) + '</div>' + label(b.status, b) + (b.bill ? '<div class="sub">計費：' + esc(b.bill) + '</div>' : '') + '</div>' +

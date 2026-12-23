@@ -71,6 +71,7 @@
   header { background: var(--accent); color: #fff; padding: 18px 20px 16px; }
   h1 { color: #fff; opacity: .9; font-size: 14px; font-weight: 500; letter-spacing: 0; }
   .hello { color: #fff; font-size: 22px; font-weight: 700; }
+  #main .hello { color: var(--ink); }   /* 學員名字在淺色底上：不能跟頁首一樣用白字 */
   h2 { font-size: 19px; margin: 26px 0 8px; }
   .wrap { margin-top: 8px; }
   .stu { border-radius: 12px; }
@@ -101,7 +102,7 @@
 <script>
   const LIFF_ID = "2013282114-P5mstRl0";
   const API_URL = "https://script.google.com/macros/s/AKfycbwfS4IYQhiYZJFcBvGQZz0ZS-mcPNXq-BF3nqOHn9cxKnt9-oTzNCfJHNtjFdWdHytaPA/exec";
-  const ERR = { bind_changed: "這個帳號的狀態已經變了，請回到清單重新整理。", no_roster: "帳本裡還沒有這位學生的資料。請先打開一次帳本，等學生名單同步後再試。", name_taken: "已經有同名的學生，請直接從清單選，或換一個名字。", bad_unit: "每堂單價要填 1 到 20000 的整數。", bad_date: "付款日不對，請重新選（一年內）。", plan_gone: "找不到這個方案，可能帳本剛同步過，請回到清單再進來一次。", adj_neg: "剩餘堂數不能減到負的。", adj_why: "請寫原因。", not_owner: "這一區只有管理者可以用。", not_active: "這堂課已經不是「已成立」了（可能學員剛剛自己取消），清單已經更新。", not_found: "找不到這堂課，請重新整理。", map_big: "這一面塗太多筆了，請清掉一些再存。", bad_class: "這個班別不在清單裡，請重新整理。", not_coach: "你的教練權限還沒開通。", busy: "現在使用的人比較多，請再按一次。", bad_request: "資料不太對，請重新整理再試。", auth: "LINE 身分驗證沒有通過，請重新打開。", busy_new: "今天申請的人太多了，請明天再試。", sched_long: "課表最多 4000 字，請刪掉已經過去的週次再存。", sched_conflict: "另一位教練剛剛改過這份課表。", stu_changed: "另一位教練剛剛處理過這位學員，畫面已經更新，請再看一次。", server: "系統暫時出了點狀況，請過一下再試。" };
+  const ERR = { class_started: "這堂課已經開始或上完了，不能再取消（畫面已更新）。", bind_changed: "這個帳號的狀態已經變了，請回到清單重新整理。", no_roster: "帳本裡還沒有這位學生的資料。請先打開一次帳本，等學生名單同步後再試。", name_taken: "已經有同名的學生，請直接從清單選，或換一個名字。", bad_unit: "每堂單價要填 1 到 20000 的整數。", bad_date: "付款日不對，請重新選（一年內）。", plan_gone: "找不到這個方案，可能帳本剛同步過，請回到清單再進來一次。", adj_neg: "剩餘堂數不能減到負的。", adj_why: "請寫原因。", not_owner: "這一區只有管理者可以用。", not_active: "這堂課已經不是「已成立」了（可能學員剛剛自己取消），清單已經更新。", not_found: "找不到這堂課，請重新整理。", map_big: "這一面塗太多筆了，請清掉一些再存。", bad_class: "這個班別不在清單裡，請重新整理。", not_coach: "你的教練權限還沒開通。", busy: "現在使用的人比較多，請再按一次。", bad_request: "資料不太對，請重新整理再試。", auth: "LINE 身分驗證沒有通過，請重新打開。", busy_new: "今天申請的人太多了，請明天再試。", sched_long: "課表最多 4000 字，請刪掉已經過去的週次再存。", sched_conflict: "另一位教練剛剛改過這份課表。", stu_changed: "另一位教練剛剛處理過這位學員，畫面已經更新，請再看一次。", server: "系統暫時出了點狀況，請過一下再試。" };
   const FREQ = ["一週1次", "一週2次", "一週3次", "一週4次", "一週5次", "每天"];
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
@@ -236,6 +237,7 @@
     try { const d = await api("ohome"); if (!d.ok) throw new Error(errText(d)); st.one = d; if (!st.paint) drawOne(); }
     catch (e) { box.innerHTML = '<div style="padding:0 20px"><p class="sub err">' + esc(e.message) + '</p><button class="btn" id="oRetry">再試一次</button></div>'; $("oRetry").onclick = () => { st.one = null; loadOne(); }; }
   }
+  const began = x => new Date(x.date + "T" + x.time + ":00+08:00").getTime() <= Date.now();   // 已經開始（或上完）的課不能再按取消
   function drawOne(){
     const d = st.one, t = today(), box = $("one");
     const card = x => '<div class="note" data-id="' + esc(x.id) + '"><b>' + esc(oLab(x.date) + " " + x.time) + '</b>　' + esc(typeName(x.type) + "・" + x.loc) + '<br>' + esc(x.who) +
@@ -243,7 +245,7 @@
       (x.pre ? '<p class="sub"><b>課前回報</b>　' + esc(qaText(x.pre.a)) + '</p>' : x.ended ? '' : '<p class="sub">還沒填課前回報</p>') +
       (x.post ? '<p class="sub"><b>課後回饋</b>　' + esc(qaText(x.post.a)) + '</p>' : x.ended ? '<p class="sub">還沒填課後回饋（學員頁會提醒他）</p>' : '') +
       '<div class="orow">' + (x.pk ? '<button type="button" class="btn sm" data-map="' + esc(x.pk) + '">' + (x.map ? "看／重塗緊繃圖" : "塗緊繃圖") + '</button>' : '') +
-      (x.ended ? '' : '<button type="button" class="btn sm danger" data-cancel="' + esc(x.id) + '">學員取消這堂</button>') + '</div></div>';
+      (x.ended || began(x) ? '' : '<button type="button" class="btn sm danger" data-cancel="' + esc(x.id) + '">學員取消這堂</button>') + '</div></div>';
     const sec = (title, list, empty) => '<h2>' + title + '</h2>' + (list.length ? list.map(card).join("") : '<p class="sub">' + empty + '</p>');
     const flash = st.oflash || ""; st.oflash = "";
     box.innerHTML = '<div style="padding:0 20px 60px;max-width:720px">' + (flash ? '<p class="sub ok">' + esc(flash) + '</p>' : '') + bindsHtml(d) +
@@ -263,6 +265,7 @@
       if (mp) { const id = mp.closest("[data-id]").dataset.id; openPaint(mp.dataset.map, id); return; }
       if (cx) {
         const x = st.one.list.find(y => y.id === cx.dataset.cancel); if (!x) return;
+        if (began(x)) { alert("這堂課已經開始或上完了，不能再取消。"); drawOne(); return; }
         if (!confirm("學員在 LINE 說要取消 " + oLab(x.date) + " " + x.time + " 這堂課？\n・這堂不扣堂（帳本下次打開會退回堂數）\n" + (x.late ? "・離上課不到 24 小時：會記一筆 " + st.one.fee + " 元取消費待收" : "・離上課超過 24 小時：不收取消費") + "\n・系統不會另外通知學員")) return;
         cx.disabled = true;
         try {
@@ -366,6 +369,16 @@
         if (st.ostu !== O) return;
         const draft = st.draft; st.ostu = d; drawOneStu(); st.draft = draft; if (draft.length && $("hItems")) drawItems();
         const top = document.createElement("p"); top.className = "sub ok"; top.id = "oFlash"; top.textContent = okText; $("pBack").after(top);
+        if (d.dup) {   // 2 分鐘內一模一樣的加減堂數：後端沒有再記一次，講清楚並讓教練決定
+          top.className = "sub err"; top.textContent = "這筆跟你剛剛記的那一筆一模一樣，所以沒有重複記，堂數沒有再變。如果真的要再記一次：";
+          const again = document.createElement("button"); again.type = "button"; again.className = "btn sm"; again.id = "oAgain"; again.textContent = "還是要再記一次";
+          again.onclick = async () => {
+            again.disabled = true;
+            try { const d2 = await api(action, Object.assign({ pk: d.pk }, body, { force: true })); if (!d2.ok) throw new Error(errText(d2)); if (st.ostu !== d) return; const dr = st.draft; st.ostu = d2; drawOneStu(); st.draft = dr; if (dr.length && $("hItems")) drawItems(); const t2 = document.createElement("p"); t2.className = "sub ok"; t2.textContent = "又記了一次，堂數改好了。"; $("pBack").after(t2); }
+            catch (e2) { again.disabled = false; alert(e2.message); }
+          };
+          top.after(again);
+        }
       } catch (e) { if (st.ostu === O) { say(e.message, "err"); if (btn) btn.disabled = false; } }
     };
     $("plGo").onclick = () => {
@@ -499,13 +512,16 @@
   // 週菜單寫法不一（斜線前後有沒有空格都有）：統一成「 / 」分開不同天，配速裡的 /KM 不切
   const canonMenu = t => { const ls = String(t || "").replace(/\r\n?|[\u2028\u2029\u0085\u000b\u000c]/g, "\n").split("\n").map(x => x.trim()).filter(Boolean); return ls.some(l => /^\d{1,2}\/\d{1,2}/.test(l)) ? ls.join("\n") : ls.join(" ").split(/\/(?!\s*km)/i).map(x => x.replace(/\s+/g, " ").trim()).filter(Boolean).join(" / "); };
   // 一行名字 →［{ name, memo }］：「、」分開多位；「｜」後面、或名字後面空一格的中文（賽後恢復週）是備註
+  const isMemoTok = t => /(週|周|恢復|賽後|賽前|傷|病|減量|出差|請假|出國|期)$/.test(t) || t.length > 5;
   function namesOf(label){
     const cut = label.split(/[｜|]/), tail = cleanName(cut.slice(1).join(" ")), out = [];
     cut[0].split(/[、，,＆&]/).forEach(tok => {
-      let n = cleanName(tok), memo = "";
-      const sp = n.split(/\s+/);
-      if (sp.length > 1 && !/^[\x20-\x7E]+$/.test(n)) { n = sp[0]; memo = sp.slice(1).join(" "); }
-      if (n) out.push({ name: n, memo: [memo, tail].filter(Boolean).join("；") });
+      const n = cleanName(tok); if (!n) return;
+      if (/^[\x20-\x7E]+$/.test(n)) { out.push({ name: n, memo: tail }); return; }   // 英文名字中間可以有空格
+      const sp = n.split(/\s+/); let k = 1;
+      while (k < sp.length && !isMemoTok(sp[k])) k++;   // 用空白分開的也是名字；像「賽後恢復週」這種才是備註
+      const memo = [sp.slice(k).join(" "), tail].filter(Boolean).join("；");
+      sp.slice(0, k).forEach(x => out.push({ name: x, memo }));
     });
     return out;
   }
@@ -515,27 +531,42 @@
   const clsKey = x => cleanName(String(x || "")).replace(/\s+/g, "").replace(/(班|組|跑班)$/, "");
   const clsOfLine = l => { const k = clsKey(l); return (k && ((typeof st !== "undefined" && st.home && st.home.classes) || []).filter(c => clsKey(c) === k)[0]) || ""; };
   function parseBulk(text){
-    const out = []; let labels = [], cur = null, race = "", phase = "", cls = "";
+    const out = [], skipped = []; let labels = [], cur = null, race = "", phase = "", cls = "", raceFirst = false;
+    const drop = why => labels.filter(x => !isRace(x)).forEach(x => skipped.push({ l: x, why }));
+    const longTitle = x => { const c = cleanName(x); return c.length >= 5 && !/^[\x20-\x7E]+$/.test(c) && !/[、，,｜|\s]/.test(c); };
+    const take = extra => {   // 前面累積的行：分出目標賽事和名字
+      let nameLabels = labels.filter(x => !isRace(x)); const races = labels.filter(isRace);
+      if (extra) nameLabels.push(extra);
+      if (races.length && nameLabels.length) race = cleanName(races[races.length - 1]);
+      else if (!nameLabels.length) { nameLabels = [labels[labels.length - 1]]; if (races.length > 1) race = cleanName(races[races.length - 2]); }
+      else if (nameLabels.length > 1 && longTitle(nameLabels[0])) { race = cleanName(nameLabels[0]); nameLabels = nameLabels.slice(1); }   // 沒寫「馬拉松」的賽事名：第一行夠長才當賽事（兩行都是人名的話都算名字）
+      const people = []; nameLabels.forEach(x => namesOf(x).forEach(p => people.push(p)));
+      return people;
+    };
     nl(text).split("\n").map(x => x.trim()).filter(Boolean).forEach(l => {
       const cl = clsOfLine(l);
-      if (cl) { cls = cl; cur = null; labels = []; return; }   // 「板橋」「台北班」這種班別標題不是人名：它下面的人都算這一班，直到下一個班別標題
-      if (/^[⚠※＊*]/.test(l)) { const last = out[out.length - 1]; if (last && !labels.length) last.memo = [last.memo, cleanName(l)].filter(Boolean).join("；"); cur = null; return; }
-      if (/^[-－—–]/.test(l) && !isMenuLine(l)) { phase = cleanName(l); race = ""; labels = []; cur = null; return; }
+      if (cl) { cls = cl; cur = null; drop("後面沒有接菜單"); labels = labels.filter(isRace); return; }   // 「板橋」「台北班」這種班別標題不是人名：它下面的人都算這一班，直到下一個班別標題；前面剛寫的賽事留著
+      if (/^[⚠※＊*]/.test(l)) { const last = out[out.length - 1]; if (last && !labels.length) last.memo = [last.memo, cleanName(l)].filter(Boolean).join("；"); else skipped.push({ l, why: "備註前面沒有對到學員" }); cur = null; return; }
+      if (/^[-－—–]/.test(l) && !isMenuLine(l)) {
+        const pr = labels.filter(isRace);
+        if (pr.length) { race = cleanName(pr[pr.length - 1]); raceFirst = true; } else if (!raceFirst) race = "";   // 「賽事 → 週期」的寫法：賽事留著；「週期 → 賽事」的寫法：等下一個賽事
+        drop("後面沒有接菜單"); phase = cleanName(l); labels = []; cur = null; return;
+      }
       const m = /^([^\d:：]{1,14})[:：]\s*(.+)$/.exec(l);
       if (m && isMenuLine(m[2]) && cleanName(m[1])) { cur = { race, phase, cls, memo: "", people: namesOf(m[1]), text: m[2] }; out.push(cur); labels = []; return; }
+      const rm = /^(.*?[^\s:：])[\s:：]+((?:全休|休息|停跑|停練|rest\b|off\b).*)$/i.exec(l);   // 「小明、小華 全休一週」：名字和全休寫在同一行
+      if (rm && !isMenuLine(l) && !/\d/.test(rm[1]) && !isRace(rm[1]) && cleanName(rm[1])) { const people = take(rm[1]); out.push({ race, phase, cls, memo: "", people, text: rm[2] }); cur = null; labels = []; return; }   // 全休寫完就結束：下一行菜單不會接到他們身上
       if (!isMenuLine(l)) { labels.push(l); cur = null; return; }
       if (!cur) {
-        if (!labels.length) return;   // 前面沒有名字的菜單行：不知道是誰的，跳過
-        let nameLabels = labels.filter(x => !isRace(x)); const races = labels.filter(isRace);
-        if (races.length && nameLabels.length) race = cleanName(races[races.length - 1]);
-        else if (!nameLabels.length) nameLabels = [labels[labels.length - 1]];
-        else if (labels.length > 1 && !/[、，,｜|]/.test(labels[0])) { race = cleanName(labels[0]); nameLabels = labels.slice(1); }   // 沒寫「馬拉松」的賽事名：第一行當賽事
-        const people = []; nameLabels.forEach(x => namesOf(x).forEach(p => people.push(p)));
+        if (!labels.length) { skipped.push({ l, why: "前面沒有名字，不知道是誰的菜單" }); return; }
+        const people = take("");
         cur = { race, phase, cls, memo: "", people, text: l }; out.push(cur); labels = [];
       } else cur.text += "\n" + l;
     });
+    drop("後面沒有接菜單");
     const rows = [];
     out.forEach(e => e.people.forEach(p => rows.push({ group: [e.race, e.phase].filter(Boolean).join("・"), race: e.race, phase: e.phase, cls: e.cls, memo: [p.memo, e.memo].filter(Boolean).join("；"), name: p.name, text: canonMenu(e.text) })));
+    rows.skipped = skipped;
     return rows;
   }
   const normName = s => String(s || "").toLowerCase().replace(/\s+/g, "");
@@ -566,6 +597,7 @@
       const n = B.rows.filter(r => r.key).length + hold, bad = B.rows.filter(r => r.key && used[r.key] > 1).length + dupHold, miss = 0;
       const left = ok.filter(s => !used[s.key]);
       h += '<h2>預覽：讀到 ' + B.rows.length + ' 位</h2>' + (B.rows.length ? '' : (B.text.trim() ? '<p class="sub err">沒有讀到任何「名字＋菜單」（貼上的內容共 ' + B.text.length + ' 個字、' + nl(B.text).split("\n").length + ' 行）。請確認每位學員的名字自己一行，下一行是菜單。</p>' : '<p class="sub err">上面的框框還是空的。請先在框框裡長按 → 貼上整份週菜單，再按「預覽」。</p>')) +
+        (B.rows.length && B.skipped && B.skipped.length ? '<div class="note miss"><b class="err">有 ' + B.skipped.length + ' 行沒有讀進去，請看一下是不是漏掉誰：</b>' + B.skipped.map(x => '<div class="sub err" style="margin:2px 0 0">「' + esc(x.l.length > 40 ? x.l.slice(0, 40) + "…" : x.l) + '」— ' + esc(x.why) + '</div>').join("") + '</div>' : '') +
         B.rows.map((r, i) => '<div class="note brow' + ((r.key && used[r.key] > 1) || (!r.key && !r.skip && holdN[normName(r.name)] > 1) ? ' miss' : '') + '" data-i="' + i + '">' + (r.group || r.cls ? '<div class="sub" style="margin:0">' + esc([r.cls, r.group].filter(Boolean).join("・")) + '</div>' : '') +
           '<div class="bh"><b>' + esc(r.name) + '</b><span>→</span><select class="bsel"><option value=""' + (!r.key && !r.skip ? " selected" : "") + '>還沒加入：先存著</option><option value="_skip"' + (r.skip ? " selected" : "") + '>跳過，不發</option>' +
           ok.map(s => '<option value="' + esc(s.key) + '"' + (s.key === r.key ? " selected" : "") + '>' + esc(s.name || s.line) + (s.cls ? "（" + esc(s.cls) + "）" : "") + '</option>').join("") + '</select></div>' +
@@ -584,7 +616,8 @@
     $("bPrev").onclick = () => {
       B.text = $("bTxt").value;
       if (!B.text.trim()) { B.rows = []; drawBulk(); $("bTxt").focus(); return; }
-      B.rows = parseBulk(B.text).map(r => Object.assign(r, matchName(r.name), { skip: false }));
+      const pr = parseBulk(B.text); B.skipped = pr.skipped || [];
+      B.rows = pr.map(r => Object.assign(r, matchName(r.name), { skip: false }));
       drawBulk(); if (B.rows.length) $("bSend").scrollIntoView({ block: "nearest" });
     };
     $("main").onchange = e => {
@@ -610,7 +643,7 @@
     if (!d.ok) throw new Error(errText(d));   // 交給 loadHomeSafe 顯示「再試一次」
     st.home = d;
     if (st.mode == null) { try { st.mode = sessionStorage.getItem("cmode") || "run"; } catch (e) { st.mode = "run"; } }
-    $("app").innerHTML = '<div class="pendtop" id="pendTop"></div><div style="padding:10px 20px 0"><button type="button" class="btn sm" id="bulkGo">整批貼菜單</button><span class="sub" style="opacity:.55;font-size:12px;margin-left:10px">版本 1223s</span></div>' + (st.glFail ? '<p class="sub err" style="padding:0 20px">跟練影片清單沒有讀到，派功課時找不到跟練影片；重新整理這一頁再試。</p>' : '') + '<div class="seg" id="clsF" style="padding:4px 20px 0;margin:8px 0 2px"></div><div style="padding:0 20px;max-width:320px"><input class="in" id="flt" placeholder="找學員（名字或 LINE 名稱）" style="margin:6px 0 4px"></div><div class="mobsel"><select id="mSel"></select></div><div class="wrap"><nav class="list" id="list"></nav><main class="main" id="main"></main></div>';
+    $("app").innerHTML = '<div class="pendtop" id="pendTop"></div><div style="padding:10px 20px 0"><button type="button" class="btn sm" id="bulkGo">整批貼菜單</button><span class="sub" style="opacity:.55;font-size:12px;margin-left:10px">版本 1223u</span></div>' + (st.glFail ? '<p class="sub err" style="padding:0 20px">跟練影片清單沒有讀到，派功課時找不到跟練影片；重新整理這一頁再試。</p>' : '') + '<div class="seg" id="clsF" style="padding:4px 20px 0;margin:8px 0 2px"></div><div style="padding:0 20px;max-width:320px"><input class="in" id="flt" placeholder="找學員（名字或 LINE 名稱）" style="margin:6px 0 4px"></div><div class="mobsel"><select id="mSel"></select></div><div class="wrap"><nav class="list" id="list"></nav><main class="main" id="main"></main></div>';
     $("flt").value = st.filter;
     $("bulkGo").onclick = openBulk;
     $("clsF").onclick = e => { const b = e.target.closest("[data-c]"); if (!b) return; st.cls = b.dataset.c; drawList(); };
@@ -624,7 +657,7 @@
   const order = s => (s.st === "待確認" ? "0" : s.st === "已確認" ? "1" : s.rost ? "2" : "3") + (s.lastRep ? s.lastRep.at : s.lastRun || "");
   // 班別篩選：""＝全部、"_none"＝還沒分班
   // 菜單名單上還沒用 LINE 加入的人也算學員：一起列出、一起算人數
-  const allStu = () => st.home.students.concat((st.home.roster || []).map(x => ({ key: x.id, name: x.name, line: "", st: "未加入", cls: x.cls || "", sched: !!x.sched, next: !!x.next, rost: true })));
+  const allStu = () => { const taken = {}; st.home.students.forEach(s => { if (s.nid) taken[s.nid] = 1; }); return st.home.students.concat((st.home.roster || []).filter(x => !taken[x.id]).map(x => ({ key: x.id, name: x.name, line: "", st: "未加入", cls: x.cls || "", sched: !!x.sched, next: !!x.next, rost: true }))); };   // 已經有人選走、在等確認的名字不重複算
   const inCls = () => allStu().filter(s => !st.cls || (st.cls === "_none" ? !s.cls : s.cls === st.cls));
   function drawCls(){
     const all = allStu(), cl = st.home.classes || [], none = all.filter(s => !s.cls).length;
@@ -688,6 +721,7 @@
         if (d.error === "stu_changed") { st.flash = { key: s.key, text: ERR.stu_changed }; await loadHomeSafe(); return; }
         if (!d.ok) throw new Error(errText(d));
         st.home.students = d.students;
+        if (yes && s.nid) st.home.roster = (st.home.roster || []).filter(x => x.id !== s.nid);   // 確認後這個名字就不是「未加入」了
         if (yes) st.flash = { key: s.key, text: d.notice === "ok" ? "已確認，也用官方 LINE 通知學員了。" : d.notice === "skip" ? "已確認。學員沒加官方 LINE 好友，收不到通知，請直接在 LINE 告訴他。" : d.notice === "off" ? "已確認。這次沒有用 LINE 通知，學員重新打開學員頁就看得到。" : d.notice === "quota" ? "已確認。這個月的 LINE 通知則數用完了，請直接在 LINE 告訴學員。" : d.notice ? "已確認。這次沒有傳出 LINE 通知，請直接在 LINE 告訴學員。" : "已確認。" };
         drawList(); if (st.cur === s.key) openStu(s.key);
       }
@@ -761,6 +795,7 @@
     };
     $("sSave").onclick = async () => {
       const key = st.cur, mine = $("sTxt").value;
+      if (s.done > 0 && mine !== (s.text || "") && !confirm("這位學員這週已經打勾 " + s.done + " 項。\n・沒改到文字的項目：打勾、痠痛、心得都會保留\n・文字有改的那一項：打勾會不見，要請他重勾\n\n要存嗎？")) return;
       $("sSave").disabled = true;
       try {
         const d = await api("csched", { key, text: mine, base: st.dr["sb|" + key] != null ? st.dr["sb|" + key].slice(1) : (s.text || "") });
