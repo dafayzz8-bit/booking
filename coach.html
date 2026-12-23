@@ -102,7 +102,7 @@
 <script>
   const LIFF_ID = "2013282114-P5mstRl0";
   const API_URL = "https://script.google.com/macros/s/AKfycbwfS4IYQhiYZJFcBvGQZz0ZS-mcPNXq-BF3nqOHn9cxKnt9-oTzNCfJHNtjFdWdHytaPA/exec";
-  const ERR = { class_started: "這堂課已經開始或上完了，不能再取消（畫面已更新）。", bind_changed: "這個帳號的狀態已經變了，請回到清單重新整理。", no_roster: "帳本裡還沒有這位學生的資料。請先打開一次帳本，等學生名單同步後再試。", name_taken: "已經有同名的學生，請直接從清單選，或換一個名字。", bad_unit: "每堂單價要填 1 到 20000 的整數。", bad_date: "付款日不對，請重新選（一年內）。", plan_gone: "找不到這個方案，可能帳本剛同步過，請回到清單再進來一次。", adj_neg: "剩餘堂數不能減到負的。", adj_why: "請寫原因。", not_owner: "這一區只有管理者可以用。", not_active: "這堂課已經不是「已成立」了（可能學員剛剛自己取消），清單已經更新。", not_found: "找不到這堂課，請重新整理。", map_big: "這一面塗太多筆了，請清掉一些再存。", bad_class: "這個班別不在清單裡，請重新整理。", not_coach: "你的教練權限還沒開通。", busy: "現在使用的人比較多，請再按一次。", bad_request: "資料不太對，請重新整理再試。", auth: "LINE 身分驗證沒有通過，請重新打開。", busy_new: "今天申請的人太多了，請明天再試。", sched_long: "課表最多 4000 字，請刪掉已經過去的週次再存。", sched_conflict: "另一位教練剛剛改過這份課表。", stu_changed: "另一位教練剛剛處理過這位學員，畫面已經更新，請再看一次。", server: "系統暫時出了點狀況，請過一下再試。" };
+  const ERR = { class_started: "這堂課已經開始或上完了，不能再取消（畫面已更新）。", bind_changed: "這個帳號的狀態已經變了，請回到清單重新整理。", no_roster: "帳本裡還沒有這位學生的資料。請先打開一次帳本，等學生名單同步後再試。", name_taken: "已經有同名的學生，請直接從清單選，或換一個名字。", bad_unit: "每堂單價要填 1 到 20000 的整數。", bad_date: "付款日不對，請重新選（一年內）。", plan_gone: "找不到這個方案，可能帳本剛同步過，請回到清單再進來一次。", adj_neg: "剩餘堂數不能減到負的。", adj_why: "請寫原因。", not_owner: "這一區只有管理者可以用。", ev_title: "請填團練名稱。", ev_date: "請選日期（今天或以後）。", ev_time: "請填集合時間。", ev_place: "請填地點。", ev_map: "地圖連結要是 https:// 開頭的網址；不需要的話留空白。", ev_due: "請填回覆截止時間，而且不能比集合時間晚。", ev_opts: "選項至少一個、最多六個，不能重複，也不用自己打「不參加」（系統會自動加）。", ev_gone: "找不到這場團練，清單已經更新。", ev_off: "這場團練已經取消了。", ev_past: "這場已經辦完了，不能再改。", ev_locked: "已經有學員回覆了，選項不能再改（清單已更新）。時間、地點、說明還是可以改。", ev_many: "今天建立太多場了，明天再建。", race_name: "請填賽事名稱。", race_date: "請選比賽日期（今天或以前）。", race_km: "請填這場比賽幾公里（只填數字）。", race_time: "完賽時間看起來不太對，請確認時、分、秒有沒有填錯。", race_gone: "找不到這筆成績，可能學員剛剛刪掉了，畫面已經更新。", race_full: "這位學員的成績已經記到上限了。", not_active: "這堂課已經不是「已成立」了（可能學員剛剛自己取消），清單已經更新。", not_found: "找不到這堂課，請重新整理。", map_big: "這一面塗太多筆了，請清掉一些再存。", bad_class: "這個班別不在清單裡，請重新整理。", not_coach: "你的教練權限還沒開通。", busy: "現在使用的人比較多，請再按一次。", bad_request: "資料不太對，請重新整理再試。", auth: "LINE 身分驗證沒有通過，請重新打開。", busy_new: "今天申請的人太多了，請明天再試。", sched_long: "課表最多 4000 字，請刪掉已經過去的週次再存。", sched_conflict: "另一位教練剛剛改過這份課表。", stu_changed: "另一位教練剛剛處理過這位學員，畫面已經更新，請再看一次。", server: "系統暫時出了點狀況，請過一下再試。" };
   const FREQ = ["一週1次", "一週2次", "一週3次", "一週4次", "一週5次", "每天"];
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
@@ -643,9 +643,10 @@
     if (!d.ok) throw new Error(errText(d));   // 交給 loadHomeSafe 顯示「再試一次」
     st.home = d;
     if (st.mode == null) { try { st.mode = sessionStorage.getItem("cmode") || "run"; } catch (e) { st.mode = "run"; } }
-    $("app").innerHTML = '<div class="pendtop" id="pendTop"></div><div style="padding:10px 20px 0"><button type="button" class="btn sm" id="bulkGo">整批貼菜單</button><span class="sub" style="opacity:.55;font-size:12px;margin-left:10px">版本 1223u</span></div>' + (st.glFail ? '<p class="sub err" style="padding:0 20px">跟練影片清單沒有讀到，派功課時找不到跟練影片；重新整理這一頁再試。</p>' : '') + '<div class="seg" id="clsF" style="padding:4px 20px 0;margin:8px 0 2px"></div><div style="padding:0 20px;max-width:320px"><input class="in" id="flt" placeholder="找學員（名字或 LINE 名稱）" style="margin:6px 0 4px"></div><div class="mobsel"><select id="mSel"></select></div><div class="wrap"><nav class="list" id="list"></nav><main class="main" id="main"></main></div>';
+    $("app").innerHTML = '<div class="pendtop" id="pendTop"></div><div style="padding:10px 20px 0"><button type="button" class="btn sm" id="bulkGo">整批貼菜單</button> <button type="button" class="btn sm ghost" id="evGo">團練</button><span class="sub" style="opacity:.55;font-size:12px;margin-left:10px">版本 1223w</span></div>' + (st.glFail ? '<p class="sub err" style="padding:0 20px">跟練影片清單沒有讀到，派功課時找不到跟練影片；重新整理這一頁再試。</p>' : '') + '<div class="seg" id="clsF" style="padding:4px 20px 0;margin:8px 0 2px"></div><div style="padding:0 20px;max-width:320px"><input class="in" id="flt" placeholder="找學員（名字或 LINE 名稱）" style="margin:6px 0 4px"></div><div class="mobsel"><select id="mSel"></select></div><div class="wrap"><nav class="list" id="list"></nav><main class="main" id="main"></main></div>';
     $("flt").value = st.filter;
-    $("bulkGo").onclick = openBulk;
+    $("bulkGo").onclick = () => { st.evOn = false; $("main").onclick = null; openBulk(); };
+    $("evGo").onclick = openEv;
     $("clsF").onclick = e => { const b = e.target.closest("[data-c]"); if (!b) return; st.cls = b.dataset.c; drawList(); };
     $("flt").addEventListener("input", e => { if (e.isComposing) return; st.filter = e.target.value; drawList(); });   // 注音選字中先不篩
     $("flt").addEventListener("compositionend", e => { st.filter = e.target.value; drawList(); });
@@ -693,9 +694,151 @@
   }
   const stuOf = k => allStu().find(s => s.key === k);
 
+  /* ---------- 團練：建立、修改、取消、看誰回覆了什麼 ---------- */
+  const EV_PRESET = ["跑步＋聚餐", "只跑步", "只聚餐"];
+  const evWhen = e => oLab(e.date) + " " + e.time;
+  const evSum = list => list.reduce((a, x) => a + 1 + (x.guests || 0), 0);
+  const evShare = e => "【團練】" + e.title + "\n時間：" + evWhen(e) + "\n地點：" + e.place + (e.map ? "\n地圖：" + e.map : "") + (e.info ? "\n" + e.info : "") + "\n\n請在 " + oLab(e.due.slice(0, 10)) + " " + e.due.slice(11) + " 前到學員頁回覆要不要參加：\nhttps://liff.line.me/" + LIFF_ID;
+  async function openEv(){
+    st.cur = null; st.bulk = st.bulk || null; st.evOn = true; drawList();
+    $("main").innerHTML = '<p class="sub">讀取中…</p>';
+    try { const d = await api("cev"); if (!d.ok) throw new Error(errText(d)); st.ev = d.events; if (st.evOn) drawEv(); }
+    catch (e) { if (st.evOn) { $("main").innerHTML = '<p class="sub err">' + esc(e.message) + '</p><button class="btn" id="evRetry">再試一次</button>'; $("evRetry").onclick = openEv; } }
+  }
+  function evFormHtml(F){
+    const lock = !!F.locked;
+    return '<div class="note" style="border:1.5px solid var(--line);border-radius:16px;padding:14px 16px;background:#fff"><h2 style="margin-top:0">' + (F.id ? "修改團練" : "建立團練") + '</h2>' +
+      '<label class="sub" for="evTitle">名稱</label><input class="in" id="evTitle" maxlength="40" placeholder="例如：年末團練＋聚餐" value="' + esc(F.title) + '">' +
+      '<div class="orow"><label class="sub" style="flex:1 1 150px">日期<input class="in" type="date" id="evDate" min="' + today() + '" value="' + esc(F.date) + '"></label><label class="sub" style="flex:1 1 120px">集合時間<input class="in" type="time" id="evTime" value="' + esc(F.time) + '"></label></div>' +
+      '<label class="sub" for="evPlace" style="display:block;margin-top:10px">地點</label><input class="in" id="evPlace" maxlength="60" placeholder="例如：大佳河濱公園" value="' + esc(F.place) + '">' +
+      '<label class="sub" for="evMap" style="display:block;margin-top:10px">地圖連結（可以不填；在 Google 地圖按「分享」複製連結貼上）</label><input class="in" id="evMap" maxlength="400" inputmode="url" placeholder="https://maps.app.goo.gl/…" value="' + esc(F.map) + '">' +
+      '<label class="sub" for="evInfo" style="display:block;margin-top:10px">說明（集合點、要帶什麼、路線、聚餐地點…）</label><textarea id="evInfo" maxlength="800">' + esc(F.info) + '</textarea>' +
+      '<label class="sub" for="evDue" style="display:block;margin-top:10px">回覆截止時間（截止前學員可以改，截止後鎖住）</label><input class="in" type="datetime-local" id="evDue" value="' + esc(F.due.replace(" ", "T")) + '">' +
+      '<p class="sub" style="margin-top:12px">學員可以選的選項（每位學員只能選一個；系統會自動多一個「不參加」）' + (lock ? '<br><span class="warn">已經有人回覆了，選項不能再改。要改選項請取消這場再重建。</span>' : '') + '</p>' +
+      '<div id="evOpts">' + F.opts.map((x, i) => '<div class="orow" style="margin-top:6px"><input class="in" style="flex:1" data-oi="' + i + '" maxlength="30" placeholder="選項 ' + (i + 1) + '" value="' + esc(x) + '"' + (lock ? ' disabled' : '') + '>' + (!lock && F.opts.length > 1 ? '<button type="button" class="x" data-ox="' + i + '">移除</button>' : '') + '</div>').join("") + '</div>' +
+      (!lock && F.opts.length < 6 ? '<button type="button" class="tlink" id="evOptAdd" style="margin-top:8px">＋ 再加一個選項</button>' : '') +
+      '<div class="orow"><button class="btn" id="evSave">' + (F.id ? "儲存修改" : "建立") + '</button><button class="btn ghost" id="evNo">不' + (F.id ? "改" : "建") + '了</button></div><p class="sub" id="evMsg"></p></div>';
+  }
+  function drawEv(){
+    const list = st.ev || [], F = st.evForm, up = list.filter(e => !e.past), past = list.filter(e => e.past);
+    const people = l => l.map(x => esc(x.name) + (x.guests ? "（+" + x.guests + "）" : "") + (x.note ? '<span class="sub" style="margin:0">：' + esc(x.note) + '</span>' : "")).join("、");
+    const card = e => '<div class="note" data-ev="' + esc(e.id) + '" style="border:1.5px solid var(--line);border-radius:16px;padding:14px 16px;background:#fff;margin-bottom:12px">' +
+      '<div style="font-weight:700;font-size:17px">' + esc(e.title) + (e.off ? '<span class="tag err">已取消</span>' : e.past ? '<span class="tag">已結束</span>' : e.open ? '<span class="tag ok">回覆中</span>' : '<span class="tag warn">已截止</span>') + '</div>' +
+      '<p class="sub">' + esc(evWhen(e)) + '・' + esc(e.place) + (e.map ? '　<a href="' + esc(e.map) + '" target="_blank" rel="noopener">地圖</a>' : '') + '<br>回覆截止：' + esc(oLab(e.due.slice(0, 10)) + " " + e.due.slice(11)) + '・' + esc(e.by) + ' 建立</p>' +
+      (e.info ? '<div style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;margin-top:6px">' + esc(e.info) + '</div>' : '') +
+      '<table style="margin-top:10px">' + e.opts.map((x, i) => '<tr><th style="white-space:nowrap">' + esc(x) + '</th><td class="n" style="white-space:nowrap">' + evSum(e.lists[i]) + ' 人</td><td>' + (people(e.lists[i]) || '<span class="sub" style="margin:0">還沒有人</span>') + '</td></tr>').join("") +
+        '<tr><th>不參加</th><td class="n">' + e.no.length + ' 人</td><td>' + (people(e.no) || '<span class="sub" style="margin:0">還沒有人</span>') + '</td></tr></table>' +
+      '<p class="sub">會到的總人數（含攜伴）：' + e.lists.reduce((a, l) => a + evSum(l), 0) + ' 人</p>' +
+      (!e.past && !e.off && e.wait.length ? '<details class="sub" style="margin-top:6px"><summary>還沒回覆的 ' + e.wait.length + ' 位</summary>' + esc(e.wait.join("、")) + '</details>' : '') +
+      (!e.past && !e.off ? '<div class="orow"><button class="btn sm" data-copy>複製通知文字</button><button class="btn sm ghost" data-edit>修改</button><button class="btn sm danger" data-off>取消這場</button></div><p class="sub" data-msg></p>' : '') + '</div>';
+    $("main").innerHTML = '<h2 style="margin-top:8px">團練</h2><p class="sub">建立之後，所有已加入的跑班學員會在學員頁最上面看到，並回覆參加哪一種。系統不會自動發 LINE 通知，請按「複製通知文字」貼到跑班群組。</p>' +
+      (F ? evFormHtml(F) : '<button class="btn" id="evNew">＋ 建立團練</button>') +
+      (st.evFlash ? '<p class="sub ok">' + esc(st.evFlash) + '</p>' : '') +
+      '<h2>接下來的團練</h2>' + (up.map(card).join("") || '<p class="sub">目前沒有。</p>') +
+      (past.length ? '<h2>辦完的團練</h2>' + past.map(card).join("") : '');
+    st.evFlash = "";
+    const read = () => { if (!st.evForm) return; const f = st.evForm; f.title = $("evTitle").value; f.date = $("evDate").value; f.time = $("evTime").value; f.place = $("evPlace").value; f.map = $("evMap").value; f.info = $("evInfo").value; f.due = $("evDue").value.replace("T", " "); $("evOpts").querySelectorAll("[data-oi]").forEach(el => { f.opts[Number(el.dataset.oi)] = el.value; }); };
+    if ($("evNew")) $("evNew").onclick = () => { st.evForm = { id: "", title: "", date: "", time: "07:00", place: "", map: "", info: "", due: "", opts: EV_PRESET.slice(), locked: false }; drawEv(); $("evTitle").focus(); };
+    if (F) {
+      $("evDate").onchange = () => { read(); if (!st.evForm.due && st.evForm.date) { const d1 = addDay(st.evForm.date, -1); st.evForm.due = (d1 < today() ? today() : d1) + " 20:00"; $("evDue").value = st.evForm.due.replace(" ", "T"); } };
+      if ($("evOptAdd")) $("evOptAdd").onclick = () => { read(); st.evForm.opts.push(""); drawEv(); };
+      $("evOpts").onclick = e => { const b = e.target.closest("[data-ox]"); if (!b) return; read(); st.evForm.opts.splice(Number(b.dataset.ox), 1); drawEv(); };
+      $("evNo").onclick = () => { st.evForm = null; drawEv(); };
+      $("evSave").onclick = async () => {
+        read(); const f = st.evForm, msg = $("evMsg"), opts = f.opts.map(x => x.trim()).filter(Boolean);
+        msg.className = "sub err";
+        if (!f.title.trim()) { msg.textContent = ERR.ev_title; return; }
+        if (!f.date || f.date < today()) { msg.textContent = ERR.ev_date; return; }
+        if (!f.time) { msg.textContent = ERR.ev_time; return; }
+        if (!f.place.trim()) { msg.textContent = ERR.ev_place; return; }
+        if (f.map.trim() && !/^https:\/\/\S+$/.test(f.map.trim())) { msg.textContent = ERR.ev_map; return; }
+        if (!f.due || f.due > f.date + " " + f.time) { msg.textContent = ERR.ev_due; return; }
+        if (!opts.length || opts.some((x, i) => opts.indexOf(x) !== i) || opts.indexOf("不參加") >= 0) { msg.textContent = ERR.ev_opts; return; }
+        $("evSave").disabled = true; msg.className = "sub"; msg.textContent = "儲存中…";
+        try {
+          const d = await api("cevsave", { id: f.id, title: f.title, date: f.date, time: f.time, place: f.place, map: f.map.trim(), info: f.info, due: f.due, opts });
+          if (d.events) st.ev = d.events;
+          if (!d.ok) throw new Error(errText(d));
+          st.evFlash = f.id ? "改好了，學員頁已經是新的內容。" : "建立好了。記得按下面的「複製通知文字」，貼到跑班群組。"; st.evForm = null; if (st.evOn) drawEv();
+        } catch (err) { if ($("evMsg")) { $("evMsg").className = "sub err"; $("evMsg").textContent = err.message; $("evSave").disabled = false; } }
+      };
+    }
+    $("main").onclick = async ev2 => {
+      const c = ev2.target.closest("[data-ev]"); if (!c || !st.evOn) return;
+      const e = (st.ev || []).find(x => x.id === c.dataset.ev), msg = c.querySelector("[data-msg]"); if (!e) return;
+      if (ev2.target.closest("[data-copy]")) {
+        const text = evShare(e);
+        try { await navigator.clipboard.writeText(text); msg.className = "sub ok"; msg.textContent = "複製好了，貼到跑班的 LINE 群組就可以。"; }
+        catch (err) { msg.className = "sub"; msg.innerHTML = '這個瀏覽器不能自動複製，請長按下面的文字複製：<textarea readonly style="margin-top:6px;min-height:150px">' + esc(text) + '</textarea>'; }
+        return;
+      }
+      if (ev2.target.closest("[data-edit]")) { st.evForm = { id: e.id, title: e.title, date: e.date, time: e.time, place: e.place, map: e.map, info: e.info, due: e.due, opts: e.opts.slice(), locked: e.locked }; drawEv(); window.scrollTo(0, 0); return; }
+      const ob = ev2.target.closest("[data-off]");
+      if (ob) {
+        if (!confirm("確定取消「" + e.title + "」？\n學員頁會顯示「已取消」，學員不能再回覆。取消後不能恢復，要辦的話請重新建立。")) return;
+        ob.disabled = true;
+        try { const d = await api("cevoff", { id: e.id }); if (d.events) st.ev = d.events; if (!d.ok) throw new Error(errText(d)); if (st.evForm && st.evForm.id === e.id) st.evForm = null; st.evFlash = "已取消。記得在群組跟學員說一聲。"; if (st.evOn) drawEv(); }
+        catch (err) { msg.className = "sub err"; msg.textContent = err.message; ob.disabled = false; }
+      }
+    };
+  }
+
+  /* ---------- 學員的賽事成績與 PB（教練可以代記、更正） ---------- */
+  const RACE_KINDS = ["全馬", "半馬", "10K", "5K", "其他"], RACE_KM = { "全馬": 42.195, "半馬": 21.0975, "10K": 10, "5K": 5 };
+  const raceGroup = r => r.kind === "其他" ? r.km + " 公里" : r.kind;
+  function pbList(races){
+    const best = {};
+    races.forEach(r => { const g = raceGroup(r); if (!best[g] || r.sec < best[g].sec || (r.sec === best[g].sec && r.date < best[g].date)) best[g] = r; });
+    return Object.keys(best).map(g => ({ g, r: best[g] })).sort((a, b) => { const ia = RACE_KINDS.indexOf(a.r.kind), ib = RACE_KINDS.indexOf(b.r.kind); return ia !== ib ? ia - ib : b.r.km - a.r.km; });
+  }
+  function paneRace(flash){
+    const races = st.det.races || [], pbs = pbList(races), ed = st.rcEdit && races.find(r => r.id === st.rcEdit);
+    $("pane").onclick = null;
+    $("pane").innerHTML = (flash ? '<p class="sub ok">' + esc(flash) + '</p>' : '') +
+      '<h2>最佳成績（PB）</h2>' + (pbs.length ? '<div class="figs">' + pbs.map(x => '<div class="fig"><span>' + esc(x.g) + '</span><b>' + esc(durOf(x.r.sec)) + '</b><span>' + esc(x.r.name) + '・' + esc(x.r.date) + '</span></div>').join("") + '</div>' : '<p class="sub">還沒有成績。學員可以在學員頁自己記，你也可以在下面幫他記。</p>') +
+      '<h2>全部成績</h2>' + (races.length ? '<table><tr><th>日期</th><th>賽事</th><th>距離</th><th class="n">成績</th><th class="n">配速</th><th>心得</th><th></th></tr>' + races.map(r => '<tr><td style="white-space:nowrap">' + esc(r.date) + '</td><td>' + esc(r.name) + (pbs.some(x => x.r.id === r.id) ? '<span class="tag ok">PB</span>' : '') + (r.by ? '<br><span class="sub" style="margin:0">' + esc(r.by) + ' 代記</span>' : '') + '</td><td style="white-space:nowrap">' + esc(raceGroup(r)) + '</td><td class="n">' + esc(durOf(r.sec)) + '</td><td class="n">' + esc(paceOf(r.km, r.sec)) + '</td><td>' + esc(r.note) + '</td><td style="white-space:nowrap"><button class="tlink" data-re="' + esc(r.id) + '">修改</button>　<button class="x" data-rd="' + esc(r.id) + '">刪除</button></td></tr>').join("") + '</table>' : '<p class="sub">還沒有。</p>') +
+      '<h2>' + (ed ? "修改這場成績" : "幫他記一場成績") + '</h2>' +
+      '<label class="sub" for="rcName">賽事名稱</label><input class="in" id="rcName" maxlength="40" style="max-width:420px" value="' + esc(ed ? ed.name : "") + '">' +
+      '<div class="orow" style="max-width:420px"><label class="sub" style="flex:1 1 150px">比賽日期<input class="in" type="date" id="rcDate" max="' + today() + '" value="' + esc(ed ? ed.date : "") + '"></label><label class="sub" style="flex:1 1 120px">距離<select id="rcKind">' + RACE_KINDS.map(k => '<option value="' + k + '"' + ((ed ? ed.kind : "全馬") === k ? ' selected' : '') + '>' + (k === "其他" ? "其他距離" : k) + '</option>').join("") + '</select></label></div>' +
+      '<div id="rcKmWrap" style="max-width:420px" hidden><label class="sub" for="rcKm" style="display:block;margin-top:10px">幾公里</label><input class="in" type="number" id="rcKm" inputmode="decimal" min="0.1" max="300" step="0.01" value="' + (ed && ed.kind === "其他" ? esc(ed.km) : "") + '"></div>' +
+      '<div class="orow" style="max-width:420px"><label class="sub" style="flex:1">時<input class="in" type="number" id="rcH" inputmode="numeric" min="0" max="99" value="' + (ed ? Math.floor(ed.sec / 3600) || "" : "") + '"></label><label class="sub" style="flex:1">分<input class="in" type="number" id="rcM" inputmode="numeric" min="0" max="59" value="' + (ed ? Math.floor(ed.sec % 3600 / 60) : "") + '"></label><label class="sub" style="flex:1">秒<input class="in" type="number" id="rcS" inputmode="numeric" min="0" max="59" value="' + (ed ? ed.sec % 60 : "") + '"></label></div>' +
+      '<label class="sub" for="rcNote" style="display:block;margin-top:10px">心得或備註（可以不寫；學員看得到）</label><input class="in" id="rcNote" maxlength="200" style="max-width:420px" value="' + esc(ed ? ed.note : "") + '">' +
+      '<p class="sub" id="rcPace"></p><div class="orow"><button class="btn" id="rcSend">' + (ed ? "儲存修改" : "記下這場成績") + '</button>' + (ed ? '<button class="btn ghost" id="rcNo">不改了</button>' : '') + '</div><p class="sub" id="rcMsg"></p>';
+    const sec = () => (Number($("rcH").value) || 0) * 3600 + (Number($("rcM").value) || 0) * 60 + (Number($("rcS").value) || 0);
+    const km = () => $("rcKind").value === "其他" ? Number($("rcKm").value) : RACE_KM[$("rcKind").value];
+    const upd = () => { $("rcKmWrap").hidden = $("rcKind").value !== "其他"; const p = paceOf(km(), sec()); $("rcPace").textContent = p ? "平均配速 " + p : ""; };
+    ["rcKind", "rcKm", "rcH", "rcM", "rcS"].forEach(id => $(id).addEventListener("input", upd)); upd();
+    if ($("rcNo")) $("rcNo").onclick = () => { st.rcEdit = ""; paneRace(); };
+    $("rcSend").onclick = async () => {
+      const key = st.cur, msg = $("rcMsg"), name = $("rcName").value.trim(), date = $("rcDate").value, k = km(), s = sec();
+      msg.className = "sub err";
+      if (!name) { msg.textContent = ERR.race_name; return; }
+      if (!date || date > today()) { msg.textContent = ERR.race_date; return; }
+      if (!(k > 0 && k <= 300)) { msg.textContent = ERR.race_km; return; }
+      if (!(s > 0) || s / k < 100 || s / k > 3600) { msg.textContent = ERR.race_time; return; }
+      $("rcSend").disabled = true; msg.className = "sub"; msg.textContent = "儲存中…";
+      try {
+        const d = await api("crace", { key, id: st.rcEdit || "", name, date, kind: $("rcKind").value, km: k, sec: s, note: $("rcNote").value });
+        if (d.races && st.cur === key && st.det) st.det.races = d.races;
+        if (!d.ok) throw new Error(errText(d));
+        const was = st.rcEdit; st.rcEdit = "";
+        if (st.cur === key && st.tab === "race" && $("rcSend")) paneRace(d.dup ? "這場已經記過了，沒有重複記。" : was ? "改好了。" : "記好了，學員頁也看得到。");
+      } catch (err) { if (st.cur === key && $("rcMsg")) { $("rcMsg").className = "sub err"; $("rcMsg").textContent = err.message; $("rcSend").disabled = false; } }
+    };
+    $("pane").onclick = async e => {
+      const eb = e.target.closest("[data-re]"), db = e.target.closest("[data-rd]");
+      if (eb) { st.rcEdit = eb.dataset.re; paneRace(); $("rcName").scrollIntoView({ block: "center" }); return; }
+      if (!db) return;
+      const r = races.find(x => x.id === db.dataset.rd), key = st.cur; if (!r || !confirm("刪除「" + r.name + "」（" + r.date + "）這場成績？\n學員頁也會一起消失。")) return;
+      try { const d = await api("crace", { key, del: true, id: r.id }); if (!d.ok) throw new Error(errText(d)); if (st.cur === key && st.det) { st.det.races = d.races; if (st.rcEdit === r.id) st.rcEdit = ""; if (st.tab === "race") paneRace("刪掉了。"); } }
+      catch (err) { alert(err.message); }
+    };
+  }
+
   /* ---------- 單一學員 ---------- */
   async function openStu(key){
-    if (st.cur !== key) { st.draft = []; st.noteKind = ""; }   // 換學員：筆記種類要重新選
+    st.evOn = false; $("main").onclick = null;   // 離開團練畫面
+    if (st.cur !== key) { st.draft = []; st.noteKind = ""; st.rcEdit = ""; }   // 換學員：筆記種類要重新選
     st.cur = key; st.det = null; drawList();
     const s = stuOf(key);
     if (s.rost) { $("main").innerHTML = '<h2>' + esc(s.name) + '</h2><p class="sub">' + (s.cls ? esc(s.cls) + '・' : '') + '還沒用 LINE 加入。</p><p class="sub">' + (s.sched ? '這週的菜單已經存好' : '這週還沒有菜單') + (s.next ? '，下週的也存好了' : '') + '。他在學員頁搜尋並選自己的名字、你按確認之後，就會看到菜單，也才能打勾和記錄。</p><p class="sub">要改他的菜單或班別：用上面的「整批貼菜單」再貼一次他的那一段。</p>'; return; }
@@ -730,7 +873,7 @@
     $("cfYes").onclick = () => go(true);
     if ($("cfNo")) $("cfNo").onclick = () => { if (confirm("確定這位不是跑班學員？")) go(false); };
   }
-  const TABS = [["rec", "紀錄"], ["sched", "菜單"], ["note", "筆記"]];
+  const TABS = [["rec", "紀錄"], ["sched", "菜單"], ["race", "成績"], ["note", "筆記"]];
   function renderStu(){
     const s = stuOf(st.cur), d = st.det;
     const from = addDay(today(), -6);
@@ -759,7 +902,8 @@
     };
     $("stTabs").onclick = e => { const b = e.target.closest("[data-t]"); if (!b) return; st.tab = b.dataset.t; renderStu(); };
     if (st.tab === "hw") st.tab = "rec";
-    ({ rec: paneRec, sched: paneSched, note: paneNote })[st.tab]();
+    $("pane").onclick = null;
+    ({ rec: paneRec, sched: paneSched, note: paneNote, race: () => paneRace() })[st.tab]();
   }
   function trendSvg(p){
     p = p.filter(x => x.pain != null).slice(0, 30).reverse(); const n = p.length; if (n < 2) return '';

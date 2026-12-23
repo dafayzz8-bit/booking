@@ -138,6 +138,22 @@
   .cat { font-size: 16px; font-weight: 700; margin: 20px 0 0; }
   .pain button[aria-pressed="true"] { font-weight: 700; }
   .sub.warn { color: #8A5A00; }
+  .ev { background: #fff; border: 1.5px solid var(--line); border-radius: 18px; padding: 16px 18px; margin-bottom: 12px; }
+  .ev.todo { border-color: var(--sun); box-shadow: 0 0 0 3px var(--sun-soft); }
+  .ev .evt { font-weight: 700; font-size: 18px; line-height: 1.4; }
+  .ev .what { font-size: 15px; color: var(--sub); margin-top: 2px; }
+  .evinfo { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; margin: 8px 0 6px; }
+  .evtag { display: inline-block; background: var(--sun-soft); color: var(--ink); border-radius: 999px; padding: 0 10px; font-size: 13px; font-weight: 700; margin-left: 8px; vertical-align: 2px; }
+  .evtag.off { background: #F6DFD9; color: var(--err); }
+  .evo { flex-wrap: wrap; margin-top: 8px; }
+  .evo button small { display: block; font-size: 12px; font-weight: 500; opacity: .75; }
+  .evmy { font-weight: 700; font-size: 16px; margin: 10px 0 2px; overflow-wrap: anywhere; }
+  .pbs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .pb { background: #fff; border: 1.5px solid var(--line); border-radius: 18px; padding: 14px 16px; min-width: 0; }
+  .pb .pbk { font-weight: 700; font-size: 15px; color: var(--accent); }
+  .pb .pbt { font-family: var(--num); font-size: 30px; font-weight: 700; line-height: 1.2; }
+  .pb .what { font-size: 13px; color: var(--sub); overflow-wrap: anywhere; line-height: 1.5; margin-top: 2px; }
+  .pbflash { background: var(--sun-soft); border-radius: 14px; padding: 10px 14px; font-weight: 700; margin: 0 0 10px; }
 </style>
 </head>
 <body>
@@ -196,7 +212,10 @@
     bad_run: "距離只要填數字（例如 5 或 5.5，最多 100 公里），時間至少要填分鐘。",
     run_date: "日期只能選今天或 60 天內的日子。",
     run_limit: "今天已經記了 20 筆跑步，明天再記。",
-    hw_changed: "功課剛剛換新了，畫面已經更新，請重新勾選再送出。"
+    hw_changed: "功課剛剛換新了，畫面已經更新，請重新勾選再送出。",
+    ev_gone: "找不到這場團練，畫面已經更新。", ev_off: "這場團練已經取消了。", ev_closed: "回覆已經截止了，要改請在 LINE 跟教練說。", ev_guests: "攜伴最多 5 位。", ev_limit: "今天改太多次了，明天再改。",
+    race_no: "教練確認你的資料後，就能記成績。", race_name: "請填賽事名稱。", race_date: "請選比賽日期（今天或以前）。", race_km: "請填這場比賽幾公里（只填數字）。", race_time: "完賽時間看起來不太對，請確認時、分、秒有沒有填錯。",
+    race_gone: "找不到這筆成績，可能剛剛被刪掉了，畫面已經更新。", race_full: "成績已經記到上限了，請先刪掉不需要的。", race_limit: "今天記太多筆了，明天再記。"
   };
   const $hello = document.getElementById("hello"), $body = document.getElementById("body");
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
@@ -296,8 +315,9 @@
       '<h2>預約時段</h2>' + formHtml() +
       (d.linked && d.hw && d.hw.cur ? '<h2>我的功課</h2><div id="hw"></div>' : '') +
       '<div id="oneMap"></div>' +
+      (!runOk() && d.races ? pbHtml() : '') +
       pastHtml() + priceHtml() + footHtml();
-    renderPlans(); bindMine(); bindForm(); bindId(); loadSlots(); renderHw("one"); renderOneBox();
+    renderPlans(); bindMine(); bindForm(); bindId(); loadSlots(); renderHw("one"); renderOneBox(); renderPb();
   }
   /* ---------- 人體圖（自己畫的簡化人形）＋緊繃筆畫：座標 x、y 都是 0–1000，畫在 500×1000 的圖上 ---------- */
   const BODY_VIEWS = [["f", "正面"], ["b", "背面"], ["s", "側面"]];
@@ -457,7 +477,7 @@
       } catch (err) { msg.textContent = err.message; btn.disabled = false; btn.textContent = "送出回報"; }
     });
   }
-  const footHtml = () => '<p class="sub" style="opacity:.5;font-size:12px">版本 1223v</p><p class="sub" style="margin-top:28px">還沒加官方 LINE 好友？<a href="https://line.me/R/ti/p/@643qgvvt">點這裡加好友</a>，才收得到預約確認通知。</p><p class="sub"><a href="privacy.html">隱私權政策</a>：這個小網頁收集哪些資料、怎麼使用。</p>';
+  const footHtml = () => '<p class="sub" style="opacity:.5;font-size:12px">版本 1223w</p><p class="sub" style="margin-top:28px">還沒加官方 LINE 好友？<a href="https://line.me/R/ti/p/@643qgvvt">點這裡加好友</a>，才收得到預約確認通知。</p><p class="sub"><a href="privacy.html">隱私權政策</a>：這個小網頁收集哪些資料、怎麼使用。</p>';
 
   /* ---------- 分頁：我的訓練（跑班）／跟練影片／一對一預約 ---------- */
   const TABS = [["run", "我的訓練"], ["gl", "跟練影片"], ["one", "一對一預約"]];
@@ -535,14 +555,18 @@
     if (r.st !== "已確認") { $body.innerHTML = '<p class="msg">這個 LINE 帳號沒有對應到跑班學員。</p><p class="sub">如果有誤，請在 LINE 跟教練說。</p>' + footHtml(); return; }
     const hw = r.hw;
     $body.innerHTML =
+      '<div id="evBox"></div>' +
       '<h2>這週的菜單</h2><div id="sched"></div><div id="abbrBox"></div>' +
       (hw && hw.cur ? '<h2>我的功課</h2><div id="hw"></div>' : '') +
+      pbHtml() +
       '<h2>額外加跑</h2><details class="prevw" id="extra"><summary>菜單以外自己多跑的，可以記在這裡</summary>' + runFormHtml() + '</details>' +
       '<h2>額外加跑的紀錄</h2><div id="runs"></div>' +
       ((r.pains || []).filter(p => p.pain != null).length >= 2 ? '<h2>痠痛變化</h2><div id="trend"></div>' : '') +
       ((r.notes || []).length ? '<h2>教練的重點說明</h2>' + r.notes.map(n => '<div class="note"><div class="nt">' + esc(n.text) + '</div><div class="sub">' + esc(n.by) + '・' + esc(String(n.at).slice(0, 10)) + '</div></div>').join("") : '') +
       '<h2>跟練影片</h2><p class="sub">看過 ' + Object.keys(r.watched || {}).length + ' 支。<button type="button" class="tlink" id="goGl">去看跟練影片</button></p>' +
+      '<div id="evPast"></div>' +
       footHtml();
+    renderEv(); renderEvPast(); renderPb();
     renderSched(); renderRuns(); renderTrend(); bindRunForm();
     if (hw && hw.cur) renderHw("run");
     $("goGl").addEventListener("click", () => { st.tab = "gl"; showTab(); window.scrollTo(0, 0); });
@@ -682,6 +706,127 @@
       p.map((q, k) => '<circle cx="' + x(k) + '" cy="' + y(q.pain) + '" r="3" fill="#2F5199"><title>' + esc(String(q.at).slice(5, 10) + "：" + q.pain) + '</title></circle>').join("") +
       '<text x="' + L + '" y="' + (H - 4) + '" font-size="10" fill="#64708F">' + esc(String(p[0].at).slice(5, 10)) + '</text><text x="' + (W - 4) + '" y="' + (H - 4) + '" font-size="10" text-anchor="end" fill="#64708F">' + esc(String(p[n - 1].at).slice(5, 10)) + '</text></svg>' +
       '<p class="sub">最近一次：' + esc(p[n - 1].pain) + '（0 = 完全不會，10 = 非常痛）</p>';
+  }
+
+  /* ---------- 團練：教練建立，學員在截止前回覆參加哪一種 ---------- */
+  const evOf = () => runOf().ev || { up: [], past: [] };
+  const evWhen = e => dLabel(e.date) + " " + e.time;
+  const evOptLabel = (e, o) => o === "no" ? "不參加" : (e.opts[Number(o)] || "");
+  const evMyText = (e, my) => !my ? "沒有回覆" : evOptLabel(e, my.opt) + (my.guests ? "・攜伴 " + my.guests + " 位" : "") + (my.note ? "・" + my.note : "");
+  function renderEv(){
+    const box = $("evBox"); if (!box) return;
+    const ev = evOf(), ed = st.evEdit || (st.evEdit = {});
+    if (!ev.up.length) { box.innerHTML = ""; return; }
+    box.innerHTML = '<h2>團練</h2>' + ev.up.map(e => {
+      const my = e.my, form = e.open && (!my || ed[e.id]), cur = ed[e.id] || (my ? { opt: my.opt, guests: my.guests, note: my.note } : { opt: "", guests: 0, note: "" });
+      const dueTxt = dLabel(e.due.slice(0, 10)) + " " + e.due.slice(11);
+      const optBtn = (o, label, n) => '<button type="button" data-o="' + o + '" aria-pressed="' + (cur.opt === o) + '">' + esc(label) + '<small>' + n + ' 人</small></button>';
+      return '<div class="ev' + (e.open && !my ? ' todo' : '') + '" data-ev="' + esc(e.id) + '">' +
+        '<div class="evt">' + esc(e.title) + (e.off ? '<span class="evtag off">已取消</span>' : e.open && !my ? '<span class="evtag">還沒回覆</span>' : '') + '</div>' +
+        '<div class="what">' + esc(evWhen(e)) + '・' + esc(e.place) + '</div>' +
+        (e.info ? '<div class="evinfo">' + esc(e.info) + '</div>' : '') +
+        (e.map ? '<a class="tlink" style="padding:0" href="' + esc(e.map) + '" target="_blank" rel="noopener">開地圖看集合地點</a>' : '') +
+        (e.off ? '<p class="sub err">這場團練已經取消了。</p>' :
+          form ? '<p class="sub">回覆截止：' + esc(dueTxt) + '，截止前都可以改。</p>' +
+            '<div class="seg evo">' + e.opts.map((x, i) => optBtn(String(i), x, e.counts[i])).join("") + optBtn("no", "不參加", e.no) + '</div>' +
+            '<div class="evx"' + (cur.opt === "" || cur.opt === "no" ? ' hidden' : '') + '><label class="f">攜伴人數（沒有就不用選）</label><select data-g>' + [0, 1, 2, 3, 4, 5].map(n => '<option value="' + n + '"' + (Number(cur.guests) === n ? ' selected' : '') + '>' + (n ? n + ' 位' : '不攜伴') + '</option>').join("") + '</select></div>' +
+            '<label class="f">備註（可以不寫）</label><input class="in" data-n maxlength="100" placeholder="例如：會晚到 10 分鐘、吃素" value="' + esc(cur.note) + '">' +
+            '<button class="btn" type="button" data-send>' + (my ? '更新回覆' : '送出回覆') + '</button>' + (my ? '<button type="button" class="tlink" data-back style="margin-top:10px">不改了</button>' : '') + '<p class="sub err" data-msg></p>'
+          : '<p class="evmy">你的回覆：' + esc(evMyText(e, my)) + '</p>' +
+            '<p class="sub">' + esc(e.opts.map((x, i) => x + " " + e.counts[i] + " 人").concat("不參加 " + e.no + " 人").join("・")) + '</p>' +
+            (e.open ? '<p class="sub">回覆截止：' + esc(dueTxt) + '　<button type="button" class="tlink" data-edit>修改回覆</button></p>' : '<p class="sub">回覆已經截止' + (my ? '' : '；還想參加的話請在 LINE 跟教練說') + '。</p>')) +
+        '</div>';
+    }).join("");
+    box.onclick = async ev2 => {
+      const card = ev2.target.closest("[data-ev]"); if (!card) return;
+      const id = card.dataset.ev, e = evOf().up.find(x => x.id === id); if (!e) return;
+      const keep = () => { const c = ed[id] || (ed[id] = e.my ? { opt: e.my.opt, guests: e.my.guests, note: e.my.note } : { opt: "", guests: 0, note: "" }); const g = card.querySelector("[data-g]"), n = card.querySelector("[data-n]"); if (g) c.guests = Number(g.value) || 0; if (n) c.note = n.value; return c; };
+      if (ev2.target.closest("[data-edit]")) { ed[id] = { opt: e.my.opt, guests: e.my.guests, note: e.my.note }; renderEv(); return; }
+      if (ev2.target.closest("[data-back]")) { delete ed[id]; renderEv(); return; }
+      const ob = ev2.target.closest("[data-o]");
+      if (ob) { keep().opt = ob.dataset.o; renderEv(); return; }
+      const sb = ev2.target.closest("[data-send]"); if (!sb) return;
+      const c = keep(), msg = card.querySelector("[data-msg]");
+      if (c.opt === "") { msg.textContent = "請先點一個選項。"; return; }
+      sb.disabled = true; sb.textContent = "送出中…";
+      try {
+        const d = await api("evreply", { id, opt: c.opt, guests: c.opt === "no" ? 0 : c.guests, note: c.note });
+        if (d.ev) st.me.run.ev = d.ev;
+        if (!d.ok) { if (d.ev) { delete ed[id]; renderEv(); renderEvPast(); alert(errText(d)); return; } throw new Error(errText(d)); }
+        delete ed[id]; renderEv(); renderEvPast();
+      } catch (err) { msg.textContent = err.message; sb.disabled = false; sb.textContent = e.my ? "更新回覆" : "送出回覆"; }
+    };
+  }
+  function renderEvPast(){
+    const box = $("evPast"); if (!box) return;
+    const past = evOf().past || [];
+    box.innerHTML = past.length ? '<details class="prevw"><summary>之前的團練</summary>' + past.map(e => '<div class="sl">' + esc(evWhen(e)) + '　' + esc(e.title) + '<br><span class="sub" style="margin:0">' + esc(e.place) + '・我的回覆：' + esc(evMyText(e, e.my)) + '</span></div>').join("") + '</details>' : '';
+  }
+
+  /* ---------- 賽事成績與 PB：每個距離一張卡片，顯示最快的那一場 ---------- */
+  const RACE_KINDS = ["全馬", "半馬", "10K", "5K", "其他"], RACE_KM = { "全馬": 42.195, "半馬": 21.0975, "10K": 10, "5K": 5 };
+  const raceGroup = r => r.kind === "其他" ? r.km + " 公里" : r.kind;
+  function pbList(races){
+    const best = {};
+    races.forEach(r => { const g = raceGroup(r); if (!best[g] || r.sec < best[g].sec || (r.sec === best[g].sec && r.date < best[g].date)) best[g] = r; });
+    return Object.keys(best).map(g => ({ g, r: best[g] })).sort((a, b) => { const ia = RACE_KINDS.indexOf(a.r.kind), ib = RACE_KINDS.indexOf(b.r.kind); return ia !== ib ? ia - ib : b.r.km - a.r.km; });
+  }
+  const pbHtml = () => '<h2>我的最佳成績</h2><div id="pbBox"></div>';
+  function raceFormHtml(){
+    return '<label class="f" for="rcName">賽事名稱</label><input id="rcName" class="in" maxlength="40" placeholder="例如：台北馬拉松">' +
+      '<div class="row3"><label>比賽日期<input type="date" id="rcDate" class="in" max="' + today() + '"></label>' +
+      '<label>距離<select id="rcKind">' + RACE_KINDS.map(k => '<option value="' + k + '">' + (k === "其他" ? "其他距離" : k) + '</option>').join("") + '</select></label></div>' +
+      '<div id="rcKmWrap" hidden><label class="f" for="rcKm">幾公里</label><input type="number" id="rcKm" class="in" inputmode="decimal" min="0.1" max="300" step="0.01" placeholder="例：30"></div>' +
+      '<label class="f">完賽時間</label><div class="row3"><label><input type="number" id="rcH" class="in" inputmode="numeric" min="0" max="99" placeholder="0">時</label><label><input type="number" id="rcM" class="in" inputmode="numeric" min="0" max="59" placeholder="例：58">分</label><label><input type="number" id="rcS" class="in" inputmode="numeric" min="0" max="59" placeholder="例：30">秒</label></div>' +
+      '<label class="f" for="rcNote">心得（可以不寫）</label><textarea id="rcNote" maxlength="200" placeholder="例如：後半段掉速、天氣很熱"></textarea>' +
+      '<p class="sub" id="rcPace"></p><button class="btn" type="button" id="rcSend">記下這場成績</button><button type="button" class="tlink" id="rcCancel" style="margin-top:10px" hidden>不改了</button><p class="sub" id="rcMsg"></p>';
+  }
+  function renderPb(flash){
+    const box = $("pbBox"); if (!box) return;
+    const races = st.me.races || [], pbs = pbList(races);
+    box.innerHTML = (flash ? '<p class="pbflash">' + esc(flash) + '</p>' : '') +
+      (pbs.length ? '<div class="pbs">' + pbs.map(x => '<div class="pb"><div class="pbk">' + esc(x.g) + '</div><div class="pbt">' + esc(durOf(x.r.sec)) + '</div><div class="what">' + esc(x.r.name) + '<br>' + esc(x.r.date.replace(/-/g, "/")) + '・' + esc(paceOf(x.r.km, x.r.sec)) + '</div></div>').join("") + '</div>'
+        : '<p class="sub">還沒有成績。記下第一場，這裡就會出現你每個距離的最佳成績。</p>') +
+      '<details class="prevw" id="rcAdd"><summary>新增一場成績</summary>' + raceFormHtml() + '</details>' +
+      (races.length ? '<details class="prevw" id="rcAll"' + (st.rcAllOpen ? ' open' : '') + '><summary>全部成績（' + races.length + ' 場）</summary>' + races.map(r => { const pb = pbs.some(x => x.r.id === r.id);
+        return '<div class="bk" style="border:0;border-top:1px dashed var(--line);border-radius:0;padding:10px 0;margin:0"><div class="grow"><div class="when" style="font-size:15px">' + esc(r.name) + (pb ? '<span class="evtag">PB</span>' : '') + '</div><div class="what">' + esc(r.date.replace(/-/g, "/")) + '・' + esc(raceGroup(r)) + '・' + esc(durOf(r.sec)) + (r.note ? '<br>' + esc(r.note) : '') + (r.by ? '<br>' + esc(r.by) + ' 幫你記的' : '') + '</div></div>' +
+          '<button type="button" class="tlink" data-re="' + esc(r.id) + '">修改</button><button type="button" class="link" data-rd="' + esc(r.id) + '">刪除</button></div>'; }).join("") + '</details>' : '');
+    const sec = () => (Number($("rcH").value) || 0) * 3600 + (Number($("rcM").value) || 0) * 60 + (Number($("rcS").value) || 0);
+    const km = () => $("rcKind").value === "其他" ? Number($("rcKm").value) : RACE_KM[$("rcKind").value];
+    const upd = () => { $("rcKmWrap").hidden = $("rcKind").value !== "其他"; const p = paceOf(km(), sec()); $("rcPace").textContent = p ? "平均配速 " + p : ""; };
+    ["rcKind", "rcKm", "rcH", "rcM", "rcS"].forEach(id => $(id).addEventListener("input", upd));
+    const fill = r => { $("rcName").value = r ? r.name : ""; $("rcDate").value = r ? r.date : ""; $("rcKind").value = r ? r.kind : "全馬"; $("rcKm").value = r && r.kind === "其他" ? r.km : ""; $("rcH").value = r ? Math.floor(r.sec / 3600) || "" : ""; $("rcM").value = r ? Math.floor(r.sec % 3600 / 60) : ""; $("rcS").value = r ? r.sec % 60 : ""; $("rcNote").value = r ? r.note : "";
+      st.rcEdit = r ? r.id : ""; $("rcSend").textContent = r ? "儲存修改" : "記下這場成績"; $("rcCancel").hidden = !r; $("rcMsg").textContent = ""; $("rcAdd").querySelector("summary").textContent = r ? "修改這場成績" : "新增一場成績"; upd(); };
+    if (st.rcEdit) { const r = races.find(x => x.id === st.rcEdit); if (r) { fill(r); $("rcAdd").open = true; } else st.rcEdit = ""; }
+    $("rcCancel").addEventListener("click", () => { fill(null); $("rcAdd").open = false; });
+    if ($("rcAll")) $("rcAll").addEventListener("toggle", () => { st.rcAllOpen = $("rcAll").open; });
+    box.onclick = async e => {
+      const eb = e.target.closest("[data-re]"), db = e.target.closest("[data-rd]");
+      if (eb) { const r = races.find(x => x.id === eb.dataset.re); if (!r) return; fill(r); $("rcAdd").open = true; $("rcAdd").scrollIntoView({ block: "start", behavior: "smooth" }); return; }
+      if (db) {
+        const r = races.find(x => x.id === db.dataset.rd); if (!r || !confirm("刪除「" + r.name + "」（" + r.date + "）這場成績？")) return;
+        db.disabled = true;
+        try { const d = await api("racedel", { id: r.id }); if (!d.ok) throw new Error(errText(d)); st.me.races = d.races; if (st.rcEdit === r.id) st.rcEdit = ""; renderPb("刪掉了。"); }
+        catch (err) { alert(err.message); db.disabled = false; }
+      }
+    };
+    $("rcSend").addEventListener("click", async () => {
+      const msg = $("rcMsg"), btn = $("rcSend"), name = $("rcName").value.trim(), date = $("rcDate").value, kind = $("rcKind").value, k = km(), s = sec();
+      msg.className = "sub err";
+      if (!name) { msg.textContent = ERR.race_name; return; }
+      if (!date || date > today()) { msg.textContent = ERR.race_date; return; }
+      if (!(k > 0 && k <= 300)) { msg.textContent = ERR.race_km; return; }
+      if (!(s > 0) || s / k < 100 || s / k > 3600) { msg.textContent = ERR.race_time; return; }
+      const label = btn.textContent, editing = st.rcEdit, g = kind === "其他" ? (Math.round(k * 100) / 100) + " 公里" : kind;
+      const before = pbList((st.me.races || []).filter(r => r.id !== editing)).find(x => x.g === g);
+      btn.disabled = true; btn.textContent = "送出中…"; msg.textContent = "";
+      try {
+        const d = await api("racesave", { id: editing || "", name, date, kind, km: k, sec: s, note: $("rcNote").value });
+        if (!d.ok) { if (d.races) st.me.races = d.races; throw new Error(errText(d)); }
+        st.me.races = d.races; st.rcEdit = "";
+        renderPb(d.dup ? "這場剛剛已經記過了，沒有重複記。" : !before ? "記好了！這是你" + g + "的第一筆成績。" : s < before.r.sec ? "破 PB 了！" + g + "進步 " + durOf(before.r.sec - s) + "，恭喜！" : editing ? "改好了。" : "記好了。");
+      } catch (err) { msg.textContent = err.message; btn.disabled = false; btn.textContent = label; }
+    });
   }
 
   /* ---------- 跟練影片（有意思跑步訓練班的跟練內容） ---------- */
